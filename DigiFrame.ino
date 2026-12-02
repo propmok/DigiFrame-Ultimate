@@ -71,8 +71,8 @@ void setup() {
   mx.driver         = (HUB75_I2S_CFG::shift_driver)panelActive.drv;
   mx.clkphase       = panelActive.clkph;
   mx.latch_blanking = panelActive.latblk;
-  mx.i2sspeed       = PANEL_I2S_HZ;
-  mx.min_refresh_rate = PANEL_MIN_REFRESH;
+  mx.i2sspeed       = panelActive.clk20m ? HUB75_I2S_CFG::HZ_20M : PANEL_I2S_HZ;
+  mx.min_refresh_rate = panelActive.minRef;
   mx.setPixelColorDepthBits(PANEL_COLOR_DEPTH);
   mx.double_buff    = false;
 
@@ -81,6 +81,7 @@ void setup() {
     logLine("PANEL BEGIN FAILED");
     while (1) delay(1000);
   }
+  logLine("Panel: " + String(panelActive.clk20m ? 20 : 16) + "MHz target=" + String(panelActive.minRef) + "Hz");
 
 #if defined(LED_RED) && defined(LED_GREEN) && defined(LED_BLUE)
   pinMode(LED_RED, OUTPUT);   digitalWrite(LED_RED, HIGH);

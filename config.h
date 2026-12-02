@@ -113,4 +113,5 @@
 
 #define PANEL_COLOR_DEPTH 8
 #define PANEL_I2S_HZ       HUB75_I2S_CFG::HZ_16M
-#define PANEL_MIN_REFRESH  180   // Hz floor (~216 Hz actual, eliminates rolling scan flicker)
+#define PANEL_CLK20M       false
+#define PANEL_MIN_REFRESH  400   // Hz target (~411 Hz actual @ 16MHz, minimizes peripheral scan lines)

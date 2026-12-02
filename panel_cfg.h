@@ -53,10 +53,12 @@ static const uint8_t PANEL_GPIO_OK[] = {
 };
 
 struct PanelCfg {
-  int8_t  pins[PANEL_PIN_COUNT];   // order of PANEL_PIN_NAMES
-  uint8_t drv;                     // index into PANEL_DRIVERS
-  bool    clkph;                   // HUB75_I2S_CFG::clkphase
-  uint8_t latblk;                  // HUB75_I2S_CFG::latch_blanking, 1-4
+  int8_t   pins[PANEL_PIN_COUNT];   // order of PANEL_PIN_NAMES
+  uint8_t  drv;                     // index into PANEL_DRIVERS
+  bool     clkph;                   // HUB75_I2S_CFG::clkphase
+  uint8_t  latblk;                  // HUB75_I2S_CFG::latch_blanking, 1-4
+  uint16_t minRef;                  // target min_refresh_rate (Hz, 120-900)
+  bool     clk20m;                  // true = HZ_20M (20 MHz), false = HZ_16M (16 MHz)
 };
 
 PanelCfg panelActive;                  // what dma->begin() was given this boot
@@ -67,7 +69,8 @@ uint32_t panelRebootAt    = 0;         // loop() restarts at this millis(); 0 = 
 static PanelCfg panelDefaults() {
   PanelCfg c = { { R1_PIN, G1_PIN, B1_PIN, R2_PIN, G2_PIN, B2_PIN, A_PIN, B_PIN,
                    C_PIN, D_PIN, E_PIN, LAT_PIN, OE_PIN, CLK_PIN },
-                 PANEL_DRIVER, PANEL_CLKPHASE, PANEL_LATCH_BLANKING };
+                 PANEL_DRIVER, PANEL_CLKPHASE, PANEL_LATCH_BLANKING,
+                 PANEL_MIN_REFRESH, PANEL_CLK20M };
   return c;
 }
 
@@ -95,6 +98,7 @@ String panelCfgCheck(const PanelCfg &c) {
   }
   if (c.drv >= PANEL_DRIVER_COUNT) return "unknown driver";
   if (c.latblk < 1 || c.latblk > 4) return "latch blanking must be 1-4";
+  if (c.minRef < 120 || c.minRef > 900) return "refresh rate must be 120-900 Hz";
   return "";
 }
 
@@ -112,6 +116,8 @@ String panelCfgFromJson(JsonVariantConst j, PanelCfg &c) {
   if (j["drv"].is<int>())     c.drv    = (uint8_t)constrain(j["drv"].as<int>(), 0, 255);
   if (j["clkph"].is<bool>())  c.clkph  = j["clkph"].as<bool>();
   if (j["latblk"].is<int>())  c.latblk = (uint8_t)constrain(j["latblk"].as<int>(), 0, 255);
+  if (j["minRef"].is<int>())  c.minRef = (uint16_t)constrain(j["minRef"].as<int>(), 120, 900);
+  if (j["clk20m"].is<bool>()) c.clk20m = j["clk20m"].as<bool>();
   return panelCfgCheck(c);
 }
 
@@ -121,6 +127,8 @@ void panelCfgToJson(const PanelCfg &c, JsonObject o) {
   o["drv"]    = c.drv;
   o["clkph"]  = c.clkph;
   o["latblk"] = c.latblk;
+  o["minRef"] = c.minRef;
+  o["clk20m"] = c.clk20m;
 }
 
 /* A file that is missing, unreadable or fails validation is treated as

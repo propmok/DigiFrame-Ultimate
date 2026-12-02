@@ -220,8 +220,16 @@ boots or loses its connection &mdash; tap a name to update its password</div></f
 <input id=mqw type=password placeholder="password" style="width:45%">
 <button onclick=saveMqtt()>Save</button>
 <div class=st>the clock announces itself to Home Assistant via MQTT discovery</div></fieldset>
-<fieldset><legend>Panel wiring</legend>
-<details><summary class=st style=cursor:pointer>change the HUB75 pins and driver</summary>
+<fieldset><legend>Panel display &amp; wiring</legend>
+<div class=row><label>Refresh <select id=pref>
+<option value=180>Smooth color (~229 Hz / 287 Hz)</option>
+<option value=400>Low flicker (~411 Hz / 514 Hz)</option>
+<option value=600>Ultra low flicker (~651 Hz / 813 Hz)</option>
+<option value=800>Max (~868 Hz, coarse shadows)</option></select></label></div>
+<div class=row><label><input type=checkbox id=p20m> <span>20 MHz clock (+25% Hz)</span></label>
+<button onclick=panTry()>Apply &amp; reboot</button></div>
+<div class=st>Higher refresh cuts peripheral scan lines (uses 10m Keep/Revert trial).</div>
+<details style="margin-top:8px"><summary class=st style=cursor:pointer>change the HUB75 pins and driver</summary>
 <div class=st>for matrix boards whose HUB75 pins are fixed by the PCB. Needs an ESP32-S3 with
 16 MB flash and octal PSRAM. New settings are tried for one boot: confirm them, or the frame goes back to
 the old wiring after 10 minutes or a power cycle.</div>
@@ -231,7 +239,7 @@ the old wiring after 10 minutes or a power cycle.</div>
 <label><span>latch blanking</span> <input id=plat type=number min=1 max=4 style="width:44px"></label></div>
 <div class=row><button class=x onclick="panFill(PAN.defaults)">DigiFrame default</button>
 <button onclick=panTry()>Test these settings</button></div>
-<div class=st id=pst></div></details></fieldset>
+</details><div class=st id=pst></div></fieldset>
 <fieldset><legend>Firmware</legend>
 <div class=st><span>running</span> <b id=fwv>&hellip;</b></div>
 <div style="margin-top:8px">
@@ -464,9 +472,11 @@ async function loadPanel(){try{PAN=await (await fetch('/api/panel',{cache:'no-st
   pgrid.querySelectorAll('input').forEach(e=>e.oninput=panMark)}
  panFill(PAN.active)}catch(e){}}
 function panFill(c){if(!c)return;c.pins.forEach((p,i)=>{document.getElementById('pp'+i).value=p});
- pdrv.value=c.drv;pclk.checked=!!c.clkph;plat.value=c.latblk;panMark()}
+ pdrv.value=c.drv;pclk.checked=!!c.clkph;plat.value=c.latblk;
+ pref.value=String(c.minRef||400);p20m.checked=!!c.clk20m;panMark()}
 function panRead(){return {pins:PAN.names.map((_,i)=>parseInt(document.getElementById('pp'+i).value,10)),
- drv:pdrv.value|0,clkph:pclk.checked,latblk:plat.value|0}}
+ drv:pdrv.value|0,clkph:pclk.checked,latblk:plat.value|0,
+ minRef:parseInt(pref.value,10)||400,clk20m:p20m.checked}}
 function panMark(){if(!PAN)return false;const c=panRead();let bad='';
  c.pins.forEach((p,i)=>{const b=!PAN.gpios.includes(p)||c.pins.indexOf(p)!=i;
   document.getElementById('pp'+i).style.outline=b?'2px solid #ff5078':'';if(b&&!bad)bad=PAN.names.at(i)});
@@ -498,19 +508,29 @@ const char CAST_HTML[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset
 <meta name=viewport content="width=device-width,initial-scale=1"><title>DigiFrame Cast</title>
 <style>body{font-family:system-ui;background:#141420;color:#eee;max-width:420px;margin:24px auto;text-align:center;padding:12px}
 button{border-radius:8px;border:0;background:#ff5078;color:#fff;padding:10px 14px;margin:6px;cursor:pointer;font-weight:600}
+.seg{display:inline-flex;background:#222336;border-radius:8px;padding:3px;gap:3px;margin:6px 0}
+.seg button{background:transparent;color:#aab;padding:6px 10px;margin:0;font-size:12px;border-radius:6px}
+.seg button.on{background:#ff5078;color:#fff}
 canvas{border:2px solid #333;border-radius:8px;width:192px;height:192px;image-rendering:pixelated;margin:12px auto;display:block}
 .note{font-size:12px;color:#9aa;margin-top:12px;line-height:1.4}
 </style></head><body>
 <h2>&#128250; DigiFrame YouTube / Tab Cast</h2>
 <button onclick="go()">&#9654; Pick Tab / Window &amp; Cast</button>
-<button onclick="halt()" style="background:#333">&#9209; Stop</button>
+<button onclick="halt()" style="background:#333">&#9209; Stop</button><br>
+<div class=seg id=fseg>
+<button type=button onclick="setFit('fit')">Keep aspect (fit)</button>
+<button type=button onclick="setFit('crop')">Keep aspect (crop)</button>
+<button type=button onclick="setFit('stretch')">Stretch 64&times;64</button></div>
 <canvas id=cv width=64 height=64></canvas>
 <div id=st style="font-size:13px;color:#aab">Ready</div>
 <div class=note>Use <b>Chrome</b> or <b>Edge</b> to pick an individual browser tab. <b>Firefox</b> only exposes Windows and Screens in its picker (pop YouTube into its own window to cast just that window).</div>
 <video id=vid autoplay playsinline style="display:none"></video>
 <script>
-let s=null,tm=null,busy=false,fc=0,fpsAt=0;
+let s=null,tm=null,busy=false,fc=0,fpsAt=0,fit=localStorage.getItem('dfCastFit')||'fit';
 const ctx=cv.getContext('2d',{willReadFrequently:true}),b=new Uint16Array(4096);
+function setFit(m){fit=m;localStorage.setItem('dfCastFit',m);
+ [...fseg.children].forEach((x,i)=>x.classList.toggle('on',['fit','crop','stretch'][i]===m))}
+setFit(fit);
 async function go(){
  try{
   s=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:{ideal:30,max:60}},audio:false});
@@ -534,7 +554,11 @@ async function tick(){
  if(!busy&&vid.videoWidth){
   busy=true;
   try{
-   ctx.drawImage(vid,0,0,64,64);
+   const vw=vid.videoWidth,vh=vid.videoHeight;
+   ctx.fillStyle='#000';ctx.fillRect(0,0,64,64);
+   if(fit==='stretch'){ctx.drawImage(vid,0,0,64,64)}
+   else{const sc=fit==='crop'?Math.max(64/vw,64/vh):Math.min(64/vw,64/vh),dw=vw*sc,dh=vh*sc;
+    ctx.drawImage(vid,(64-dw)/2,(64-dh)/2,dw,dh)}
    const d=ctx.getImageData(0,0,64,64).data;
    for(let i=0,p=0;i<4096;i++,p+=4)b[i]=((d[p]&0xF8)<<8)|((d[p+1]&0xFC)<<3)|(d[p+2]>>3);
    await fetch('/api/cast',{method:'POST',body:b.buffer});
