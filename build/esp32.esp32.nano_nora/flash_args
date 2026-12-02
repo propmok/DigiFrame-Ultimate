@@ -1,0 +1,5 @@
+--flash-mode dio --flash-freq 80m --flash-size 16MB  
+0x0 DigiFrame.ino.bootloader.bin  
+0x8000 DigiFrame.ino.partitions.bin  
+0xe000 boot_app0.bin  
+0x10000 DigiFrame.ino.bin 

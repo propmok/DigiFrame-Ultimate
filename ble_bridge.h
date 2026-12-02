@@ -1,0 +1,144 @@
+/* DigiFrame — 3-in-1 NimBLE v2 Bridge (Control, Live EQ Stream, Time/Loc Sync & WiFi Provisioning) */
+#pragma once
+#include <array>
+#include <NimBLEDevice.h>
+
+// Nordic UART Service (NUS) UUIDs — compatible with Android BLE & Web Bluetooth
+#define BLE_SVC_UUID "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
+#define BLE_RX_UUID  "6E400002-B5A3-F393-E0A9-E50E24DCCA9E" // Phone -> DigiFrame
+#define BLE_TX_UUID  "6E400003-B5A3-F393-E0A9-E50E24DCCA9E" // DigiFrame -> Phone
+
+static NimBLECharacteristic *bleTxChar = nullptr;
+static String bleRxQueue = "";
+static portMUX_TYPE bleMux = portMUX_INITIALIZER_UNLOCKED;
+
+// Live 16-band Equalizer stream buffer (updated at ~20-30 FPS from Android Visualizer API)
+std::array<volatile uint8_t, 16> bleEqBands = {};
+volatile uint32_t bleEqLastAt = 0;
+
+void bleReply(const String &msg) {
+  if (!bleTxChar) return;
+  bleTxChar->setValue((uint8_t*)msg.c_str(), msg.length());
+  bleTxChar->notify();
+}
+
+class DigiBleRxCallbacks : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic *pChar, NimBLEConnInfo &connInfo) override {
+    std::string val = pChar->getValue();
+    if (val.empty()) return;
+
+    // Fast-path binary Equalizer frame: 'E','Q',':' + 16 band height bytes (0..64)
+    if (val.size() >= 19 && val.at(0) == 'E' && val.at(1) == 'Q' && val.at(2) == ':') {
+      for (int i = 0; i < 16; i++) {
+        uint8_t v = (uint8_t)val.at(3 + i);
+        bleEqBands.at(i) = (v > 64) ? 64 : v;
+      }
+      bleEqLastAt = millis();
+      return;
+    }
+
+    portENTER_CRITICAL(&bleMux);
+    bleRxQueue += String(val.c_str()) + "\n";
+    portEXIT_CRITICAL(&bleMux);
+  }
+};
+
+void setupBle() {
+  String devName = cfgDeviceName.length() ? cfgDeviceName : ("DigiFrame-" + deviceId());
+  NimBLEDevice::init(devName.c_str());
+  NimBLEDevice::setPower(ESP_PWR_LVL_P9);
+
+  NimBLEServer *pServer = NimBLEDevice::createServer();
+  NimBLEService *pSvc   = pServer->createService(BLE_SVC_UUID);
+
+  bleTxChar = pSvc->createCharacteristic(BLE_TX_UUID, NIMBLE_PROPERTY::NOTIFY);
+  NimBLECharacteristic *pRx = pSvc->createCharacteristic(
+      BLE_RX_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
+  pRx->setCallbacks(new DigiBleRxCallbacks());
+
+  pSvc->start();
+  NimBLEAdvertising *pAdv = NimBLEDevice::getAdvertising();
+  pAdv->addServiceUUID(BLE_SVC_UUID);
+  pAdv->enableScanResponse(true);
+  pAdv->start();
+  logLine("BLE ready: " + devName);
+}
+
+void processBleCmd(String cmd) {
+  cmd.trim();
+  if (!cmd.length()) return;
+
+  if (cmd == "PING" || cmd == "STATUS") {
+    bleReply("OK:" + cfgDeviceName + "|IP:" + WiFi.localIP().toString() + "|B:" + String(userBrightness));
+  } else if (cmd == "STOP") {
+    ctlStop();
+    bleReply("OK:STOP");
+  } else if (cmd == "CELEBRATE") {
+    ctlCelebrate();
+    bleReply("OK:CELEBRATE");
+  } else if (cmd.startsWith("MSG:")) {
+    ctlSendMsg(cmd.substring(4), false);
+    bleReply("OK:MSG");
+  } else if (cmd.startsWith("PIN:")) {
+    ctlSendMsg(cmd.substring(4), true);
+    bleReply("OK:PIN");
+  } else if (cmd.startsWith("BRIGHT:")) {
+    ctlSetBrightness(cmd.substring(7).toInt());
+    bleReply("OK:BRIGHT");
+  } else if (cmd.startsWith("AMB:")) {
+    startAmbient(cmd.substring(4).toInt(), true);
+    bleReply("OK:AMB");
+  } else if (cmd.startsWith("ARC:")) {
+    startArcade(cmd.substring(4).toInt());
+    bleReply("OK:ARC");
+  } else if (cmd.startsWith("PAD:")) {
+    arcadeSetInput(cmd.substring(4));
+  } else if (cmd.startsWith("GIF:")) {
+    bool ok = ctlPlayGif(cmd.substring(4));
+    bleReply(ok ? "OK:GIF" : "ERR:GIF");
+  } else if (cmd.startsWith("TIME:")) {
+    time_t epoch = (time_t)strtoll(cmd.substring(5).c_str(), nullptr, 10);
+    if (epoch > 1600000000) {
+      struct timeval tv = { .tv_sec = epoch, .tv_usec = 0 };
+      settimeofday(&tv, nullptr);
+      localtime_r(&epoch, &tmNow);
+      logLine("BLE time synced");
+      bleReply("OK:TIME");
+    } else {
+      bleReply("ERR:TIME");
+    }
+  } else if (cmd.startsWith("LOC:")) {
+    int comma = cmd.indexOf(',', 4);
+    if (comma > 4 && ctlSetLoc(cmd.substring(4, comma), cmd.substring(comma + 1))) {
+      bleReply("OK:LOC");
+    } else {
+      bleReply("ERR:LOC");
+    }
+  } else if (cmd.startsWith("WIFI:")) {
+    int bar = cmd.indexOf('|', 5);
+    if (bar > 5 && ctlSetWifi(cmd.substring(5, bar), cmd.substring(bar + 1))) {
+      bleReply("OK:WIFI");
+    } else {
+      bleReply("ERR:WIFI");
+    }
+  } else {
+    bleReply("ERR:UNKNOWN");
+  }
+}
+
+void loopBle() {
+  if (bleRxQueue.isEmpty()) return;
+  String batch;
+  portENTER_CRITICAL(&bleMux);
+  batch = bleRxQueue;
+  bleRxQueue = "";
+  portEXIT_CRITICAL(&bleMux);
+
+  int start = 0;
+  while (start < (int)batch.length()) {
+    int nl = batch.indexOf('\n', start);
+    if (nl < 0) nl = batch.length();
+    processBleCmd(batch.substring(start, nl));
+    start = nl + 1;
+  }
+}
