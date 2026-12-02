@@ -243,6 +243,6 @@ void renderPanelTest() {
     dma->fillRect(x, 10, 12, 28, dma->color565(RGBW[i][0], RGBW[i][1], RGBW[i][2]));
     drawText(x + 3, 40, LBL[i], 1, W);
   }
-  const char *q = tr("panel.keepq");
+  const char *q = "KEEP?";
   drawText((PANEL_W - textWidth(q, 1)) / 2, 52, q, 1, W);
 }

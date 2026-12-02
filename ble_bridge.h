@@ -43,7 +43,10 @@ class DigiBleRxCallbacks : public NimBLECharacteristicCallbacks {
   }
 };
 
+static DigiBleRxCallbacks bleRxCb;
+
 void setupBle() {
+  if (NimBLEDevice::isInitialized()) return;
   String devName = cfgDeviceName.length() ? cfgDeviceName : ("DigiFrame-" + deviceId());
   NimBLEDevice::init(devName.c_str());
   NimBLEDevice::setPower(ESP_PWR_LVL_P9);
@@ -54,7 +57,7 @@ void setupBle() {
   bleTxChar = pSvc->createCharacteristic(BLE_TX_UUID, NIMBLE_PROPERTY::NOTIFY);
   NimBLECharacteristic *pRx = pSvc->createCharacteristic(
       BLE_RX_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
-  pRx->setCallbacks(new DigiBleRxCallbacks());
+  pRx->setCallbacks(&bleRxCb);
 
   pSvc->start();
   NimBLEAdvertising *pAdv = NimBLEDevice::getAdvertising();
@@ -62,6 +65,13 @@ void setupBle() {
   pAdv->enableScanResponse(true);
   pAdv->start();
   logLine("BLE ready: " + devName);
+}
+
+void stopBle() {
+  if (!NimBLEDevice::isInitialized()) return;
+  NimBLEDevice::deinit(true);
+  bleTxChar = nullptr;
+  logLine("BLE paused for HTTPS Cast");
 }
 
 void processBleCmd(String cmd) {
@@ -120,6 +130,46 @@ void processBleCmd(String cmd) {
       bleReply("OK:WIFI");
     } else {
       bleReply("ERR:WIFI");
+    }
+  } else if (cmd.startsWith("NOTIF:")) {
+    String arg = cmd.substring(6);
+    int p1 = arg.indexOf('|');
+    int p2 = (p1 >= 0) ? arg.indexOf('|', p1 + 1) : -1;
+    String id  = (p1 >= 0) ? arg.substring(0, p1) : "";
+    String snd = (p1 >= 0) ? ((p2 >= 0) ? arg.substring(p1 + 1, p2) : arg.substring(p1 + 1)) : arg;
+    String txt = (p2 >= 0) ? arg.substring(p2 + 1) : "";
+    notifPush(id, snd, txt);
+    bleReply("OK:NOTIF");
+  } else if (cmd == "NOTIFCLEAR" || cmd.startsWith("NOTIFCLEAR:")) {
+    String id = cmd.length() > 11 ? cmd.substring(11) : "";
+    notifClear(id);
+    bleReply("OK:NOTIFCLEAR");
+  } else if (cmd.startsWith("NOTIFCFG:")) {
+    String arg = cmd.substring(9);
+    int c = arg.indexOf(',');
+    bool showT = arg.toInt() != 0;
+    int bar = (c >= 0) ? arg.substring(c + 1).toInt() : cfgNotifBar;
+    ctlSetNotifCfg(showT, bar);
+    bleReply("OK:NOTIFCFG");
+  } else if (cmd.startsWith("LAYOUT:")) {
+    // LAYOUT:style,sec,part,spark,aqi,#cTime,#cDate,#cTemp,#cAcc
+    String parts[9];
+    String rem = cmd.substring(7);
+    int idx = 0;
+    while (idx < 9) {
+      int cm = rem.indexOf(',');
+      if (cm < 0) { parts[idx++] = rem; break; }
+      parts[idx++] = rem.substring(0, cm);
+      rem = rem.substring(cm + 1);
+    }
+    if (idx >= 5) {
+      ctlSetLayout(parts[0].toInt(), parts[1].toInt() != 0, parts[2].toInt() != 0,
+                   parts[3].toInt() != 0, parts[4].toInt() != 0,
+                   idx > 5 ? parts[5] : "", idx > 6 ? parts[6] : "",
+                   idx > 7 ? parts[7] : "", idx > 8 ? parts[8] : "");
+      bleReply("OK:LAYOUT");
+    } else {
+      bleReply("ERR:LAYOUT");
     }
   } else {
     bleReply("ERR:UNKNOWN");

@@ -77,8 +77,9 @@
 #define MAX_WIFI_NETS 5
 #endif
 #ifndef LOG_LINES
-#define LOG_LINES 40
+#define LOG_LINES 80
 #endif
+#define LOG_LINE_LEN 128
 
 enum DisplayMode : uint8_t {
   MODE_SETUP = 0,
@@ -97,14 +98,17 @@ enum DisplayMode : uint8_t {
 enum TgCmd : uint8_t {
   TGC_NONE = 0, TGC_PLAY_GIF, TGC_DEL_GIF, TGC_MSG, TGC_PIN, TGC_STOP,
   TGC_CELEBRATE, TGC_BRIGHTNESS, TGC_TEST, TGC_ORIENT, TGC_TEMPUNIT,
-  TGC_CLOCK24, TGC_LANG, TGC_INTERVAL, TGC_ADD_EVENT, TGC_DEL_EVENT,
-  TGC_ARCADE, TGC_AMBIENT, TGC_CARD, TGC_CAST_CLEAR, TGC_REBOOT
+  TGC_CLOCK24, TGC_INTERVAL, TGC_ADD_EVENT, TGC_DEL_EVENT,
+  TGC_ARCADE, TGC_AMBIENT, TGC_CARD, TGC_CAST_CLEAR, TGC_AUTOLOC,
+  TGC_TWITCH_ALERT, TGC_NOTIF, TGC_NOTIF_CLEAR, TGC_REBOOT
 };
 
 struct TgRequest {
   TgCmd cmd = TGC_NONE;
   int intArg = 0;
+  uint32_t durArg = 0;
   String strArg;
+  String colorArg;
 };
 
 struct KnownNet {
@@ -114,10 +118,27 @@ struct KnownNet {
   uint8_t ch;
 };
 
+struct PsramJsonAlloc : ArduinoJson::Allocator {
+  void *allocate(size_t n) override {
+    void *p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    return p ? p : malloc(n);
+  }
+  void deallocate(void *p) override { heap_caps_free(p); }
+  void *reallocate(void *p, size_t n) override {
+    void *q = heap_caps_realloc(p, n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    return q ? q : realloc(p, n);
+  }
+};
+PsramJsonAlloc psramJsonAlloc;
+
 CapturePanel *dma = nullptr;
-AnimatedGIF gif;
+AnimatedGIF *gif = nullptr;
+uint16_t *gifCanvas = nullptr;
+uint16_t *castBuf = nullptr;
+volatile bool castPending = false;
+volatile bool castDirty = false;
+portMUX_TYPE castMux = portMUX_INITIALIZER_UNLOCKED;
 WebServer web(80);
-DNSServer dns;
 WiFiClientSecure tgClient;
 UniversalTelegramBot bot("", tgClient);
 WiFiClient mqttNet;
@@ -149,6 +170,8 @@ uint32_t charEveryMs = 900000UL;
 
 char cfgLat[16] = "48.3809";
 char cfgLon[16] = "-89.2477";
+bool cfgAutoLoc = true;
+volatile bool autoLocNow = false;
 int tzOffsetSec = -18000;
 char cfgTzRule[48] = "EST5EDT,M3.2.0,M11.1.0";
 
@@ -166,17 +189,11 @@ String mqttUser = "";
 String mqttPass = "";
 bool mqttConfigDirty = false;
 
-bool sportEnable = false;
-String sportSrc = "";
-int sportHoldMin = 5;
-int sportFx = 0;
-uint16_t sportOnMask = 0;
-int sportRotSec = 15;
-int sportRefreshSec = 60;
 KnownNet knownNets[MAX_WIFI_NETS];
 uint8_t numKnownNets = 0;
 KnownNet wifiLearned;
 volatile bool wifiLearnedDirty = false;
+volatile bool wifiGotIpDirty = false;
 bool portalActive = false;
 bool wifiRetryNow = false;
 String qrLastText = "";
@@ -199,14 +216,14 @@ uint32_t msgEndsAt = 0;
 String currentGifPath = "";
 bool gifIsUserPlay = false;
 
-float wTemp = NAN;
-int wCode = -1;
+volatile float wTemp = NAN;
+volatile int wCode = -1;
 bool wIsDay = true;
-bool weatherNow = false;
+volatile bool weatherNow = false;
 
-int wAqi = -1;
-float wPm25 = NAN;
-float wFeelsLike = NAN;
+volatile int wAqi = -1;
+volatile float wPm25 = NAN;
+volatile float wFeelsLike = NAN;
 float auroraKp = -1.0f;
 bool auroraAlerted = false;
 bool aqiAlerted = false;
@@ -230,6 +247,10 @@ String rssFeedUrl = "";
 String rssLastTitle = "";
 
 bool cfgNightRed = true;
+bool cfgNightDim = true;
+uint8_t cfgNightStartHr = NIGHT_START_HR;
+uint8_t cfgNightEndHr = NIGHT_END_HR;
+uint8_t cfgNightBright = NIGHT_BRIGHTNESS;
 String cfgTwitchUsers = "";
 String cfgYtChannels = "";
 String cfgRssUrl = "";
@@ -257,7 +278,21 @@ uint16_t C_TEMP   = 0xFFE0;
 uint16_t C_MSG    = 0x07FF;
 uint16_t C_ACCENT = 0x07FF;
 
-String logBuf[LOG_LINES];
+uint8_t cfgClockStyle   = 0;      // 0=Classic, 1=Minimal, 2=Detailed, 3=Analog
+bool cfgShowSecBar      = true;
+bool cfgShowParticles   = true;
+bool cfgShowSpark       = true;
+bool cfgShowAqiRot      = true;
+char cfgTimeHex[8]      = "#ffffff";
+char cfgDateHex[8]      = "#a8aaad";
+char cfgTempHex[8]      = "#ffe000";
+char cfgAccHex[8]       = "#00ffff";
+
+bool cfgNotifShowText   = true;   // true=full message text, false=badge + "NEW MESSAGE"
+uint8_t cfgNotifBar     = 1;      // 0=off, 1=top, 2=bottom
+const uint16_t *cardBadgeImg = nullptr;
+
+char (*logBuf)[LOG_LINE_LEN] = nullptr;
 int logHead = 0;
 SemaphoreHandle_t logMutex = nullptr;
 
@@ -294,10 +329,15 @@ inline uint32_t panelScanPeriodMs() {
   return (1000UL / PANEL_MIN_REFRESH) + 2;
 }
 
+inline bool isHourInRange(int h, int startHr, int endHr) {
+  if (startHr == endHr) return false;
+  if (startHr < endHr) return (h >= startHr && h < endHr);
+  return (h >= startHr || h < endHr);
+}
+
 inline void panelPresent() {
   if (!dma) return;
   dma->flipDMABuffer();
-  delay(panelScanPeriodMs());
 }
 
 inline float tempDisp(float c) {
@@ -329,20 +369,49 @@ inline int currentUtcOffsetSec() {
   return (int)difftime(mktime(&locTm), mktime(&utcTm));
 }
 
+void initPsramGlobals() {
+  void *gMem = heap_caps_malloc(sizeof(AnimatedGIF), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  gif = gMem ? new (gMem) AnimatedGIF() : new AnimatedGIF();
+  gifCanvas = (uint16_t *)heap_caps_calloc(PANEL_W * PANEL_H, sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!gifCanvas) gifCanvas = (uint16_t *)calloc(PANEL_W * PANEL_H, sizeof(uint16_t));
+  castBuf = (uint16_t *)heap_caps_calloc(PANEL_W * PANEL_H, sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!castBuf) castBuf = (uint16_t *)calloc(PANEL_W * PANEL_H, sizeof(uint16_t));
+  logBuf = (char (*)[LOG_LINE_LEN])heap_caps_calloc(LOG_LINES, LOG_LINE_LEN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!logBuf) logBuf = (char (*)[LOG_LINE_LEN])calloc(LOG_LINES, LOG_LINE_LEN);
+}
+
 void logLine(const String &s) {
-  if (logMutex) xSemaphoreTake(logMutex, portMAX_DELAY);
-  logBuf[logHead] = s;
-  logHead = (logHead + 1) % LOG_LINES;
-  if (logMutex) xSemaphoreGive(logMutex);
+  if (logBuf) {
+    if (logMutex) xSemaphoreTake(logMutex, portMAX_DELAY);
+    strlcpy(logBuf[logHead], s.c_str(), LOG_LINE_LEN);
+    logHead = (logHead + 1) % LOG_LINES;
+    if (logMutex) xSemaphoreGive(logMutex);
+  }
   Serial.println(s);
 }
 
-void tgEnqueue(TgCmd c, int i = 0, const String &s = "") {
+void startCard(const String &title, const String &sub, const String &icon, const String &hexCol, uint32_t sec);
+void drawClockNotifBar(int y);
+int notifActiveCount();
+void httpsStart();
+void httpsStop();
+bool httpsRunning();
+void setupBle();
+void stopBle();
+
+void tgEnqueue(TgCmd c, int i = 0, const String &s = "", uint32_t dur = 0, const String &col = "") {
   if (!tgReqMutex) return;
   xSemaphoreTake(tgReqMutex, portMAX_DELAY);
   tgReq.cmd = c;
   tgReq.intArg = i;
+  tgReq.durArg = dur;
   tgReq.strArg = s;
+  tgReq.colorArg = col;
   tgReqReady = true;
   xSemaphoreGive(tgReqMutex);
+}
+
+void tgEnqueueCard(const String &title, const String &sub, const String &icon,
+                   const String &hexCol, uint32_t ms) {
+  tgEnqueue(TGC_CARD, 0, title + "|" + sub + "|" + icon, ms / 1000UL, hexCol);
 }

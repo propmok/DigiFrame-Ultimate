@@ -19,7 +19,6 @@
 
 #include "config.h"
 #include "capture.h"
-#include "i18n.h"
 #include "globals.h"
 #include "textdraw.h"
 #include "panel_cfg.h"
@@ -34,18 +33,20 @@
 #include "updater.h"
 #include "control.h"
 #include "extras.h"
+#include "notif.h"
 #include "telegram.h"
 #include "mqtt_ha.h"
 #include "web_portal.h"
+#include "tls_cert.h"
 #include "ble_bridge.h"
 
 void setup() {
   Serial.begin(115200);
   delay(200);
 
-  i18nInit();
   logMutex   = xSemaphoreCreateMutex();
   tgReqMutex = xSemaphoreCreateMutex();
+  initPsramGlobals();
 
   if (!FFat.begin(true)) {
     logLine("FFat mount FAILED");
@@ -56,6 +57,7 @@ void setup() {
   loadConfig();
   loadWifiNets();
   loadEvents();
+  notifInit();
   seedDefaultGifs();
   loadUpdateErr();
   panelCfgBoot();
@@ -98,14 +100,14 @@ void setup() {
   dma->fillScreen(0);
   panelPresent();
 
-  gif.begin(LITTLE_ENDIAN_PIXELS);
+  if (gif) gif->begin(LITTLE_ENDIAN_PIXELS);
   tgClient.setInsecure();
 
   if (panelTrial) mode = MODE_PANELTEST;
 
   setupBle();
 
-  if (!wifiConnect(12000)) {
+  if (!wifiConnect(20000)) {
     startPortal();
   } else {
     wifiRestartMdns();
@@ -116,7 +118,7 @@ void setup() {
   mqttInit();
 
   xTaskCreatePinnedToCore(tgTask,      "tg",      4096, NULL, 1, &tgTaskHandle,      0);
-  xTaskCreatePinnedToCore(weatherTask, "weather", 4096, NULL, 1, &weatherTaskHandle, 0);
+  xTaskCreatePinnedToCore(weatherTask, "weather", 6144, NULL, 1, &weatherTaskHandle, 0);
 
   Serial.setTimeout(SERIAL_TX_TIMEOUT_MS);
   logLine(cfgDeviceName + " " FW_VERSION " ready");
@@ -135,6 +137,25 @@ void loop() {
 
   loopBle();
   processTgQueue();
+
+  if (castPending) {
+    castPending = false;
+    closeGif();
+    mode = MODE_CAST;
+  }
+  if (httpsRunning() && mode != MODE_CAST) {
+    httpsStop();
+    setupBle();
+  } else if (mode == MODE_CAST && (int32_t)(millis() - castLastAt) > 600000L) {
+    ctlStop();
+  }
+
+  if (alertGifActive && (int32_t)(millis() - alertGifEndsAt) >= 0) {
+    alertGifActive = false;
+    closeGif();
+    cardBadgeImg = nullptr;
+    startCard(queuedCardTitle, queuedCardSub, queuedCardIcon, queuedCardCol, queuedCardSec);
+  }
 
   if (updInstallNow) {
     updInstallNow = false;
@@ -194,7 +215,7 @@ void loop() {
       if (playGifFrameIfDue(&res)) {
         panelPresent();
         if (res == 0) {
-          if (gifIsUserPlay) gif.reset();
+          if (gifIsUserPlay) { if (gif) gif->reset(); }
           else { closeGif(); mode = MODE_CLOCK; }
         }
       }

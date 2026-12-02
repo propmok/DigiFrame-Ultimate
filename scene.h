@@ -133,23 +133,27 @@ void renderClock() {
   int hNow = (devHour >= 0) ? devHour : tmNow.tm_hour;
   int mNow = tmNow.tm_min;
   bool isNight = (tmNow.tm_year > 120) && (hNow >= 21 || hNow < 6);
-  bool redSleep = (nightRedClock || cfgNightRed) && (tmNow.tm_year > 120) &&
-                  ((hNow == 23 && mNow >= 30) || hNow < 6);
+  bool redSleep = cfgNightRed && (tmNow.tm_year > 120) &&
+                  isHourInRange(hNow, cfgNightStartHr, cfgNightEndHr);
+
+  bool hasNotifBar = (!redSleep && cfgNotifBar != 0 && notifActiveCount() > 0);
+  bool topBar = hasNotifBar && (cfgNotifBar == 1);
+  bool botBar = hasNotifBar && (cfgNotifBar == 2);
 
   int activeCode = (devWCode >= 0) ? devWCode : wCode;
-  if (!redSleep) drawClockWeatherParticles(activeCode, isNight);
+  if (!redSleep && cfgShowParticles && cfgClockStyle != 1) drawClockWeatherParticles(activeCode, isNight);
 
-  if (tmNow.tm_year > 120 && tmNow.tm_min == 0 && tmNow.tm_sec < 3 && !redSleep) {
+  if (tmNow.tm_year > 120 && tmNow.tm_min == 0 && tmNow.tm_sec < 3 && !redSleep && !topBar) {
     int shimmerX = (frameNo * 4) % PANEL_W;
     dma->drawFastHLine(0, 0, PANEL_W, RGB565(25, 45, 70));
     dma->drawFastHLine(shimmerX, 0, 12, C_ACCENT);
   }
 
-  if (auroraKp >= 4.0f && !redSleep) {
+  if (auroraKp >= 4.0f && !redSleep && !topBar) {
     uint16_t aurCol = ((frameNo / 8) % 2) ? RGB565(40, 255, 120) : RGB565(15, 130, 65);
     dma->fillRect(1, 1, 2, 2, aurCol);
   }
-  if (twitchLiveNow.length() && !redSleep) {
+  if (twitchLiveNow.length() && !redSleep && !topBar) {
     dma->fillRect(PANEL_W - 3, 1, 2, 2, RGB565(160, 70, 255));
   }
 
@@ -172,107 +176,213 @@ void renderClock() {
   uint16_t colTime = redSleep ? RGB565(150, 12, 12) : C_TIME;
   uint16_t colDate = redSleep ? RGB565(100, 10, 10) : C_DATE;
   uint16_t colAcc  = redSleep ? RGB565(130, 12, 12) : C_ACCENT;
-
-  dma->setTextSize(2);
-  dma->setTextWrap(false);
-  int16_t x1, y1;
-  uint16_t tw, th;
-  dma->getTextBounds(tBuf, 0, 8, &x1, &y1, &tw, &th);
-  int tx = (PANEL_W - (int)tw) / 2;
-  if (!cfg24h && tx > 4) tx -= 3;
-  dma->setTextColor(colTime);
-  dma->setCursor(tx, 8);
-  dma->print(tBuf);
-
-  if (!cfg24h && tmNow.tm_year > 120) {
-    dma->setTextSize(1);
-    dma->setTextColor(colDate);
-    dma->setCursor(tx + tw + 1, 15);
-    dma->print(isPm ? "P" : "A");
-  }
+  uint16_t colTemp = redSleep ? RGB565(120, 10, 10) : C_TEMP;
 
   uint32_t ms = millis();
-  if (timerEndMs > 0) {
-    if (ms >= timerEndMs) {
-      timerEndMs = 0; timerTotalMs = 0;
-      startCard("TIMER", "TIME UP!", "star", "#ff6644", 12000);
-      panelPresent();
-      return;
-    }
-    uint32_t rem = timerEndMs - ms;
-    int barW = (timerTotalMs > 0) ? (int)((rem * (PANEL_W - 4)) / timerTotalMs) : 0;
-    dma->drawFastHLine(2, 27, PANEL_W - 4, RGB565(40, 20, 20));
-    dma->drawFastHLine(2, 27, constrain(barW, 1, PANEL_W - 4), RGB565(255, 90, 60));
-  } else if (tmNow.tm_year > 120) {
-    int barW = map(tmNow.tm_sec, 0, 59, 2, PANEL_W - 4);
-    dma->drawFastHLine(2, 27, PANEL_W - 4, RGB565(25, 30, 40));
-    dma->drawFastHLine(2, 27, barW, colAcc);
-  }
-
-  if (timerEndMs > ms) {
-    uint32_t secLeft = (timerEndMs - ms + 999) / 1000;
-    char tmBuf[20];
-    snprintf(tmBuf, sizeof(tmBuf), "TMR %02lu:%02lu", secLeft / 60, secLeft % 60);
-    drawCenteredText(tmBuf, 33, RGB565(255, 140, 80), 1);
-  } else if (tmNow.tm_year > 120) {
-    String evLabel;
-    int daysUntil = getNextEventCountdown(evLabel);
-    if (daysUntil > 0 && ((ms / 6000UL) % 3 == 2)) {
-      char evBuf[20];
-      snprintf(evBuf, sizeof(evBuf), "%dD %s", daysUntil, evLabel.c_str());
-      drawCenteredText(evBuf, 33, RGB565(255, 200, 90), 1);
-    } else {
-      const char *WDAYS[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
-      const char *MONS[12] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
-                              "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
-      char dBuf[20];
-      snprintf(dBuf, sizeof(dBuf), "%s %s %d",
-               WDAYS[tmNow.tm_wday % 7], MONS[tmNow.tm_mon % 12], tmNow.tm_mday);
-      drawCenteredText(dBuf, 33, colDate, 1);
-    }
-  }
-
-  dma->drawFastHLine(4, 45, PANEL_W - 8, redSleep ? RGB565(60, 8, 8) : RGB565(30, 35, 45));
-
-  if (redSleep) {
+  if (timerEndMs > 0 && ms >= timerEndMs) {
+    timerEndMs = 0; timerTotalMs = 0;
+    startCard("TIMER", "TIME UP!", "star", "#ff6644", 12);
     panelPresent();
     return;
   }
 
-  drawHourlySparkline();
+  auto drawWeatherVal = [&](int x, int y, bool forceTemp) {
+    uint8_t slot = (!forceTemp && cfgShowAqiRot) ? ((ms / 4000UL) % 3) : 0;
+    dma->setTextSize(1);
+    dma->setCursor(x, y);
+    if (slot == 1 && wAqi >= 0) {
+      char aqBuf[16];
+      snprintf(aqBuf, sizeof(aqBuf), "AQ %d", wAqi);
+      dma->setTextColor(aqiColor(wAqi));
+      dma->print(aqBuf);
+    } else if (slot == 2 && !isnan(wGusts)) {
+      char gBuf[16];
+      snprintf(gBuf, sizeof(gBuf), "G%.0fkm", wGusts);
+      dma->setTextColor(RGB565(130, 210, 255));
+      dma->print(gBuf);
+    } else if (!isnan(wTemp)) {
+      char wBuf[16];
+      snprintf(wBuf, sizeof(wBuf), "%.0f%c", tempDisp(wTemp), tempUnit());
+      dma->setTextColor(colTemp);
+      dma->print(wBuf);
+    } else {
+      dma->setTextColor(colDate);
+      dma->print("--");
+    }
+  };
 
-  int savedCode = wCode;
-  wCode = activeCode;
-  drawWeatherIconAnim(4, 48, frameNo);
-  wCode = savedCode;
-
-  if (wAqi >= 0) {
-    dma->fillRoundRect(PANEL_W - 6, 51, 4, 4, 1, aqiColor(wAqi));
-  }
-
-  uint8_t slot = (ms / 4000UL) % 3;
-  dma->setTextSize(1);
-  dma->setCursor(20, 49);
-
-  if (slot == 1 && wAqi >= 0) {
-    char aqBuf[16];
-    snprintf(aqBuf, sizeof(aqBuf), "AQ %d", wAqi);
-    dma->setTextColor(aqiColor(wAqi));
-    dma->print(aqBuf);
-  } else if (slot == 2 && !isnan(wGusts)) {
-    char gBuf[16];
-    snprintf(gBuf, sizeof(gBuf), "G%.0fkm", wGusts);
-    dma->setTextColor(RGB565(130, 210, 255));
-    dma->print(gBuf);
-  } else if (!isnan(wTemp)) {
-    char wBuf[16];
-    snprintf(wBuf, sizeof(wBuf), "%.0f%c", tempDisp(wTemp), tempUnit());
-    dma->setTextColor(C_TEMP);
-    dma->print(wBuf);
+  if (cfgClockStyle == 3 && !redSleep) {
+    // Style 3: Analog dial
+    int cx = 32;
+    int cy = topBar ? 35 : (botBar ? 27 : 31);
+    int r  = (topBar || botBar) ? 22 : 25;
+    dma->drawCircle(cx, cy, r, RGB565(35, 40, 55));
+    for (int i = 0; i < 12; i++) {
+      float a = i * 0.523599f - 1.570796f;
+      int x0 = cx + (int)roundf(cosf(a) * (r - 2));
+      int y0 = cy + (int)roundf(sinf(a) * (r - 2));
+      int x1 = cx + (int)roundf(cosf(a) * r);
+      int y1 = cy + (int)roundf(sinf(a) * r);
+      dma->drawLine(x0, y0, x1, y1, (i % 3 == 0) ? colAcc : colDate);
+    }
+    if (tmNow.tm_year > 120) {
+      float ha = ((hNow % 12) + mNow / 60.0f) * 0.523599f - 1.570796f;
+      float ma = (mNow + tmNow.tm_sec / 60.0f) * 0.104720f - 1.570796f;
+      float sa = tmNow.tm_sec * 0.104720f - 1.570796f;
+      dma->drawLine(cx, cy, cx + (int)roundf(cosf(ha) * (r * 0.52f)), cy + (int)roundf(sinf(ha) * (r * 0.52f)), colTime);
+      dma->drawLine(cx, cy, cx + (int)roundf(cosf(ma) * (r * 0.78f)), cy + (int)roundf(sinf(ma) * (r * 0.78f)), colAcc);
+      if (cfgShowSecBar) {
+        dma->drawLine(cx, cy, cx + (int)roundf(cosf(sa) * (r * 0.85f)), cy + (int)roundf(sinf(sa) * (r * 0.85f)), RGB565(255, 80, 80));
+      }
+      dma->fillCircle(cx, cy, 1, colTime);
+    }
+    if (!isnan(wTemp)) {
+      char wBuf[10];
+      snprintf(wBuf, sizeof(wBuf), "%.0f%c", tempDisp(wTemp), tempUnit());
+      dma->setTextSize(1);
+      dma->setTextColor(colTemp);
+      dma->setCursor(1, topBar ? 11 : 1);
+      dma->print(wBuf);
+    }
+  } else if (cfgClockStyle == 1) {
+    // Style 1: Minimal
+    int ty = topBar ? 19 : (botBar ? 13 : 16);
+    dma->setTextSize(2);
+    dma->setTextWrap(false);
+    int16_t x1, y1; uint16_t tw, th;
+    dma->getTextBounds(tBuf, 0, ty, &x1, &y1, &tw, &th);
+    int tx = (PANEL_W - (int)tw) / 2;
+    if (!cfg24h && tx > 4) tx -= 3;
+    dma->setTextColor(colTime);
+    dma->setCursor(tx, ty);
+    dma->print(tBuf);
+    if (!cfg24h && tmNow.tm_year > 120) {
+      dma->setTextSize(1);
+      dma->setTextColor(colDate);
+      dma->setCursor(tx + tw + 1, ty + 7);
+      dma->print(isPm ? "P" : "A");
+    }
+    if (cfgShowSecBar && tmNow.tm_year > 120) {
+      int barW = map(tmNow.tm_sec, 0, 59, 2, PANEL_W - 12);
+      dma->drawFastHLine(6, ty + 18, barW, colAcc);
+    }
+    if (!redSleep) {
+      int wy = botBar ? 40 : (topBar ? 46 : 44);
+      int savedCode = wCode; wCode = activeCode;
+      drawWeatherIconAnim(14, wy, frameNo);
+      wCode = savedCode;
+      drawWeatherVal(30, wy + 1, true);
+    }
+  } else if (cfgClockStyle == 2) {
+    // Style 2: Detailed
+    int ty = topBar ? 11 : 4;
+    if (tmNow.tm_year > 120) {
+      char fullT[14];
+      int h = cfg24h ? hNow : ((hNow % 12) ? (hNow % 12) : 12);
+      snprintf(fullT, sizeof(fullT), "%02d:%02d:%02d", h, mNow, tmNow.tm_sec);
+      drawCenteredText(fullT, ty, colTime, 1);
+      const char *WDAYS[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+      const char *MONS[12] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+      char dBuf[20];
+      snprintf(dBuf, sizeof(dBuf), "%s %s %d", WDAYS[tmNow.tm_wday % 7], MONS[tmNow.tm_mon % 12], tmNow.tm_mday);
+      drawCenteredText(dBuf, ty + 10, colDate, 1);
+    } else {
+      drawCenteredText("--:--:--", ty, colTime, 1);
+    }
+    if (!redSleep) {
+      int wy = topBar ? 33 : (botBar ? 28 : 30);
+      dma->drawFastHLine(4, wy - 3, PANEL_W - 8, RGB565(30, 35, 45));
+      int savedCode = wCode; wCode = activeCode;
+      drawWeatherIconAnim(3, wy, frameNo);
+      wCode = savedCode;
+      if (!isnan(wTemp)) {
+        char wBuf[10]; snprintf(wBuf, sizeof(wBuf), "%.0f%c", tempDisp(wTemp), tempUnit());
+        dma->setTextSize(1); dma->setTextColor(colTemp); dma->setCursor(17, wy + 1); dma->print(wBuf);
+      }
+      if (wAqi >= 0) {
+        char aqBuf[10]; snprintf(aqBuf, sizeof(aqBuf), "Q%d", wAqi);
+        dma->setTextSize(1); dma->setTextColor(aqiColor(wAqi)); dma->setCursor(41, wy + 1); dma->print(aqBuf);
+      }
+      if (!botBar && cfgShowSpark) drawHourlySparkline();
+      String evLabel; int dU = getNextEventCountdown(evLabel);
+      if (dU > 0) {
+        char evB[16]; snprintf(evB, sizeof(evB), "%dD %s", dU, evLabel.c_str());
+        drawCenteredText(evB, botBar ? 43 : 45, colAcc, 1);
+      }
+    }
   } else {
-    dma->setTextColor(C_DATE);
-    dma->print("--");
+    // Style 0: Classic
+    int ty = topBar ? 11 : (botBar ? 5 : 8);
+    dma->setTextSize(2);
+    dma->setTextWrap(false);
+    int16_t x1, y1; uint16_t tw, th;
+    dma->getTextBounds(tBuf, 0, ty, &x1, &y1, &tw, &th);
+    int tx = (PANEL_W - (int)tw) / 2;
+    if (!cfg24h && tx > 4) tx -= 3;
+    dma->setTextColor(colTime);
+    dma->setCursor(tx, ty);
+    dma->print(tBuf);
+
+    if (!cfg24h && tmNow.tm_year > 120) {
+      dma->setTextSize(1);
+      dma->setTextColor(colDate);
+      dma->setCursor(tx + tw + 1, ty + 7);
+      dma->print(isPm ? "P" : "A");
+    }
+
+    int barY = ty + 18;
+    if (timerEndMs > 0) {
+      uint32_t rem = timerEndMs - ms;
+      int barW = (timerTotalMs > 0) ? (int)((rem * (PANEL_W - 4)) / timerTotalMs) : 0;
+      dma->drawFastHLine(2, barY, PANEL_W - 4, RGB565(40, 20, 20));
+      dma->drawFastHLine(2, barY, constrain(barW, 1, PANEL_W - 4), RGB565(255, 90, 60));
+    } else if (cfgShowSecBar && tmNow.tm_year > 120) {
+      int barW = map(tmNow.tm_sec, 0, 59, 2, PANEL_W - 4);
+      dma->drawFastHLine(2, barY, PANEL_W - 4, RGB565(25, 30, 40));
+      dma->drawFastHLine(2, barY, barW, colAcc);
+    }
+
+    int dateY = ty + 24;
+    if (timerEndMs > ms) {
+      uint32_t secLeft = (timerEndMs - ms + 999) / 1000;
+      char tmBuf[20];
+      snprintf(tmBuf, sizeof(tmBuf), "TMR %02lu:%02lu", secLeft / 60, secLeft % 60);
+      drawCenteredText(tmBuf, dateY, RGB565(255, 140, 80), 1);
+    } else if (tmNow.tm_year > 120) {
+      String evLabel;
+      int daysUntil = getNextEventCountdown(evLabel);
+      if (daysUntil > 0 && ((ms / 6000UL) % 3 == 2)) {
+        char evBuf[20];
+        snprintf(evBuf, sizeof(evBuf), "%dD %s", daysUntil, evLabel.c_str());
+        drawCenteredText(evBuf, dateY, RGB565(255, 200, 90), 1);
+      } else {
+        const char *WDAYS[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+        const char *MONS[12] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+                                "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+        char dBuf[20];
+        snprintf(dBuf, sizeof(dBuf), "%s %s %d",
+                 WDAYS[tmNow.tm_wday % 7], MONS[tmNow.tm_mon % 12], tmNow.tm_mday);
+        drawCenteredText(dBuf, dateY, colDate, 1);
+      }
+    }
+
+    int divY = ty + 35;
+    dma->drawFastHLine(4, divY, PANEL_W - 8, redSleep ? RGB565(60, 8, 8) : RGB565(30, 35, 45));
+
+    if (!redSleep) {
+      if (!botBar && cfgShowSpark) drawHourlySparkline();
+      int wy = divY + 2;
+      int savedCode = wCode;
+      wCode = activeCode;
+      drawWeatherIconAnim(4, wy, frameNo);
+      wCode = savedCode;
+      if (wAqi >= 0) dma->fillRoundRect(PANEL_W - 6, wy + 3, 4, 4, 1, aqiColor(wAqi));
+      drawWeatherVal(20, wy + 1, false);
+    }
   }
+
+  if (topBar) drawClockNotifBar(0);
+  else if (botBar) drawClockNotifBar(PANEL_H - 9);
 
   panelPresent();
 }

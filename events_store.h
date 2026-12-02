@@ -79,6 +79,15 @@ void syncMediaVars() {
   twitchWatch   = cfgTwitchUsers;
   ytChannelId   = cfgYtChannels;
   rssFeedUrl    = cfgRssUrl;
+  auto applyHex = [](const char *h, uint16_t &dst) {
+    if (!h || h[0] != '#' || strlen(h) != 7) return;
+    uint32_t v = strtoul(h + 1, nullptr, 16);
+    dst = RGB565((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
+  };
+  applyHex(cfgTimeHex, C_TIME);
+  applyHex(cfgDateHex, C_DATE);
+  applyHex(cfgTempHex, C_TEMP);
+  applyHex(cfgAccHex,  C_ACCENT);
 }
 
 void saveConfig() {
@@ -93,6 +102,7 @@ void saveConfig() {
   d["tgChat"]    = allowedChatId;
   d["lat"]       = cfgLat;
   d["lon"]       = cfgLon;
+  d["autoLoc"]   = cfgAutoLoc;
   d["tz"]        = tzOffsetSec;
   d["tzRule"]    = cfgTzRule;
   d["mqttEn"]    = mqttEnable;
@@ -104,12 +114,26 @@ void saveConfig() {
   d["tempF"]     = cfgTempF;
   d["h24"]       = cfg24h;
   d["nightRed"]  = cfgNightRed;
+  d["nightDim"]  = cfgNightDim;
+  d["nightSt"]   = cfgNightStartHr;
+  d["nightEn"]   = cfgNightEndHr;
+  d["nightBri"]  = cfgNightBright;
+  d["clkStyle"]  = cfgClockStyle;
+  d["showSec"]   = cfgShowSecBar;
+  d["showPart"]  = cfgShowParticles;
+  d["showSpk"]   = cfgShowSpark;
+  d["showAqi"]   = cfgShowAqiRot;
+  d["cTime"]     = cfgTimeHex;
+  d["cDate"]     = cfgDateHex;
+  d["cTemp"]     = cfgTempHex;
+  d["cAcc"]      = cfgAccHex;
+  d["notifTxt"]  = cfgNotifShowText;
+  d["notifBar"]  = cfgNotifBar;
   d["twitch"]    = cfgTwitchUsers;
   d["yt"]        = cfgYtChannels;
   d["rss"]       = cfgRssUrl;
   d["aurora"]    = cfgAuroraAlert;
   d["iss"]       = cfgIssAlert;
-  d["lang"]      = LANG_CODES[cfgLang];
   File f = LittleFS.open("/config.json", "w");
   serializeJson(d, f);
   f.close();
@@ -136,6 +160,7 @@ void loadConfig() {
     if (d["tgChat"].is<const char*>())   allowedChatId  = d["tgChat"].as<String>();
     if (d["lat"].is<const char*>())      strlcpy(cfgLat, d["lat"], sizeof(cfgLat));
     if (d["lon"].is<const char*>())      strlcpy(cfgLon, d["lon"], sizeof(cfgLon));
+    if (d["autoLoc"].is<bool>())         cfgAutoLoc     = d["autoLoc"].as<bool>();
     if (d["tz"].is<int>())               tzOffsetSec    = d["tz"].as<int>();
     if (d["tzRule"].is<const char*>())   strlcpy(cfgTzRule, d["tzRule"], sizeof(cfgTzRule));
     if (d["mqttEn"].is<bool>())          mqttEnable     = d["mqttEn"].as<bool>();
@@ -147,15 +172,26 @@ void loadConfig() {
     if (d["tempF"].is<bool>())           cfgTempF       = d["tempF"].as<bool>();
     if (d["h24"].is<bool>())             cfg24h         = d["h24"].as<bool>();
     if (d["nightRed"].is<bool>())        cfgNightRed    = d["nightRed"].as<bool>();
+    if (d["nightDim"].is<bool>())        cfgNightDim    = d["nightDim"].as<bool>();
+    if (d["nightSt"].is<int>())          cfgNightStartHr = constrain(d["nightSt"].as<int>(), 0, 23);
+    if (d["nightEn"].is<int>())          cfgNightEndHr   = constrain(d["nightEn"].as<int>(), 0, 23);
+    if (d["nightBri"].is<int>())         cfgNightBright   = constrain(d["nightBri"].as<int>(), 1, 255);
+    if (d["clkStyle"].is<int>())         cfgClockStyle    = (uint8_t)constrain(d["clkStyle"].as<int>(), 0, 3);
+    if (d["showSec"].is<bool>())         cfgShowSecBar    = d["showSec"].as<bool>();
+    if (d["showPart"].is<bool>())        cfgShowParticles = d["showPart"].as<bool>();
+    if (d["showSpk"].is<bool>())         cfgShowSpark     = d["showSpk"].as<bool>();
+    if (d["showAqi"].is<bool>())         cfgShowAqiRot    = d["showAqi"].as<bool>();
+    if (d["cTime"].is<const char*>())    strlcpy(cfgTimeHex, d["cTime"], sizeof(cfgTimeHex));
+    if (d["cDate"].is<const char*>())    strlcpy(cfgDateHex, d["cDate"], sizeof(cfgDateHex));
+    if (d["cTemp"].is<const char*>())    strlcpy(cfgTempHex, d["cTemp"], sizeof(cfgTempHex));
+    if (d["cAcc"].is<const char*>())     strlcpy(cfgAccHex,  d["cAcc"],  sizeof(cfgAccHex));
+    if (d["notifTxt"].is<bool>())        cfgNotifShowText = d["notifTxt"].as<bool>();
+    if (d["notifBar"].is<int>())         cfgNotifBar      = (uint8_t)constrain(d["notifBar"].as<int>(), 0, 2);
     if (d["twitch"].is<const char*>())   cfgTwitchUsers = d["twitch"].as<String>();
     if (d["yt"].is<const char*>())       cfgYtChannels  = d["yt"].as<String>();
     if (d["rss"].is<const char*>())      cfgRssUrl      = d["rss"].as<String>();
     if (d["aurora"].is<bool>())          cfgAuroraAlert = d["aurora"].as<bool>();
     if (d["iss"].is<bool>())             cfgIssAlert    = d["iss"].as<bool>();
-    if (d["lang"].is<const char*>()) {
-      int li = langIndex(d["lang"].as<String>());
-      if (li >= 0) cfgLang = (uint8_t)li;
-    }
   }
   f.close();
   syncMediaVars();

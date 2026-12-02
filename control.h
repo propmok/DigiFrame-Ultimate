@@ -5,6 +5,10 @@ void startCast();
 void startCard(const String &title, const String &sub, const String &icon, const String &hexCol, uint32_t sec);
 void startArcade(int game);
 void startAmbient(int style, bool showClock);
+void notifPush(const String &rawId, const String &rawSender, const String &rawText);
+void notifClear(const String &rawId);
+void triggerTwitchAlert(const String &user, const String &title, const String &gifHint);
+extern bool alertGifActive;
 
 bool nightBrightnessOverride = false;
 
@@ -19,14 +23,15 @@ String deviceId() {
 void applyNightBrightness() {
   if (!dma) return;
   uint8_t b = userBrightness;
-  if (tmNow.tm_year > 120) {
-    int h = tmNow.tm_hour;
-    bool isNight = (h >= NIGHT_START_HR || h < NIGHT_END_HR);
+  if (cfgNightDim && tmNow.tm_year > 120) {
+    bool isNight = isHourInRange(tmNow.tm_hour, cfgNightStartHr, cfgNightEndHr);
     if (!isNight) {
       nightBrightnessOverride = false;
-    } else if (!nightBrightnessOverride && b > NIGHT_BRIGHTNESS) {
-      b = NIGHT_BRIGHTNESS;
+    } else if (!nightBrightnessOverride && b > cfgNightBright) {
+      b = cfgNightBright;
     }
+  } else {
+    nightBrightnessOverride = false;
   }
   dma->setBrightness8(b);
 }
@@ -77,6 +82,7 @@ void ctlSendMsg(const String &txt, bool pinned) {
 }
 
 void ctlStop() {
+  alertGifActive = false;
   if (mode == MODE_PANELTEST) panelRevert("stopped");
   closeGif();
   nightBrightnessOverride = false;
@@ -109,6 +115,40 @@ void ctlSetFeeds(bool nightRed, const String &tw, const String &yt, const String
   cfgRssUrl      = rss; cfgRssUrl.trim();
   saveConfig();
 }
+
+void ctlSetLayout(int style, bool sec, bool part, bool spark, bool aqi,
+                  const String &cT, const String &cD, const String &cTmp, const String &cAcc) {
+  cfgClockStyle    = (uint8_t)constrain(style, 0, 3);
+  cfgShowSecBar    = sec;
+  cfgShowParticles = part;
+  cfgShowSpark     = spark;
+  cfgShowAqiRot    = aqi;
+  auto cpHex = [](const String &in, char *dst, size_t sz) {
+    if (in.length() == 7 && in[0] == '#') strlcpy(dst, in.c_str(), sz);
+  };
+  cpHex(cT,   cfgTimeHex, sizeof(cfgTimeHex));
+  cpHex(cD,   cfgDateHex, sizeof(cfgDateHex));
+  cpHex(cTmp, cfgTempHex, sizeof(cfgTempHex));
+  cpHex(cAcc, cfgAccHex,  sizeof(cfgAccHex));
+  saveConfig();
+}
+
+void ctlSetNotifCfg(bool showText, int barPos) {
+  cfgNotifShowText = showText;
+  cfgNotifBar      = (uint8_t)constrain(barPos, 0, 2);
+  saveConfig();
+}
+void ctlSetNight(bool dimEn, int startHr, int endHr, int nightBri, bool nightRed) {
+  cfgNightDim     = dimEn;
+  cfgNightStartHr = (uint8_t)constrain(startHr, 0, 23);
+  cfgNightEndHr   = (uint8_t)constrain(endHr, 0, 23);
+  cfgNightBright  = (uint8_t)constrain(nightBri, 1, 255);
+  cfgNightRed     = nightRed;
+  nightBrightnessOverride = false;
+  saveConfig();
+  applyNightBrightness();
+}
+
 void ctlSetBrightness(int v) {
   userBrightness = (uint8_t)constrain(v, 1, 255);
   nightBrightnessOverride = true;
@@ -130,13 +170,6 @@ void ctlSetTempUnit(bool f) {
 void ctlSet24h(bool h24) {
   cfg24h = h24;
   saveConfig();
-}
-
-bool ctlSetLang(int idx) {
-  if (idx < 0 || idx >= LANG_COUNT) return false;
-  cfgLang = (uint8_t)idx;
-  saveConfig();
-  return true;
 }
 
 void ctlSetInterval(int mins) {
@@ -183,10 +216,11 @@ bool ctlDelEvent(const String &date) {
   }
   return false;
 }
-bool ctlSetLoc(const String &la, const String &lo) {
+bool ctlSetLoc(const String &la, const String &lo, bool fromAuto = false) {
   if (!la.length() || !lo.length()) return false;
   strlcpy(cfgLat, la.c_str(), sizeof(cfgLat));
   strlcpy(cfgLon, lo.c_str(), sizeof(cfgLon));
+  if (!fromAuto) cfgAutoLoc = false;
   saveConfig();
   weatherNow = true;
   return true;
@@ -299,18 +333,16 @@ bool ctlForgetWifi(const String &ssid) {
 
 String ctlLogsText() {
   String out;
+  if (!logBuf) return out;
   if (logMutex) xSemaphoreTake(logMutex, portMAX_DELAY);
   for (int i = 0; i < LOG_LINES; i++) {
     int idx = (logHead + i) % LOG_LINES;
-    if (logBuf[idx].length()) out += logBuf[idx] + "\n";
+    if (logBuf[idx][0]) { out += logBuf[idx]; out += "\n"; }
   }
   if (logMutex) xSemaphoreGive(logMutex);
   return out;
 }
 
-String ctlI18nJson() {
-  return LANG_JSON[cfgLang];
-}
 String ctlUpdateStart(const String &u, const String &t, uint32_t sz) {
   if (updBusy) return "update already running";
   if (!u.length()) return "missing url";
@@ -353,6 +385,22 @@ String ctlStatusJson() {
   d["devName"]        = cfgDeviceName;
   d["slug"]           = deviceHostnameSlug();
   d["nightRed"]       = cfgNightRed;
+  d["nightDim"]       = cfgNightDim;
+  d["nightStart"]     = cfgNightStartHr;
+  d["nightEnd"]       = cfgNightEndHr;
+  d["nightBright"]    = cfgNightBright;
+  d["clkStyle"]       = cfgClockStyle;
+  d["showSec"]        = cfgShowSecBar;
+  d["showPart"]       = cfgShowParticles;
+  d["showSpk"]        = cfgShowSpark;
+  d["showAqi"]        = cfgShowAqiRot;
+  d["cTime"]          = cfgTimeHex;
+  d["cDate"]          = cfgDateHex;
+  d["cTemp"]          = cfgTempHex;
+  d["cAcc"]           = cfgAccHex;
+  d["notifTxt"]       = cfgNotifShowText;
+  d["notifBar"]       = cfgNotifBar;
+  d["notifCnt"]       = notifActiveCount();
   d["twitch"]         = cfgTwitchUsers;
   d["yt"]             = cfgYtChannels;
   d["rss"]            = cfgRssUrl;
@@ -365,20 +413,13 @@ String ctlStatusJson() {
   d["orient"]         = cfgOrient;
   d["tempF"]          = cfgTempF;
   d["h24"]            = cfg24h;
-  d["lang"]           = LANG_CODES[cfgLang];
-  JsonArray langs     = d["langs"].to<JsonArray>();
-  for (uint8_t l = 0; l < LANG_COUNT; l++) {
-    JsonObject o = langs.add<JsonObject>();
-    o["c"] = LANG_CODES[l];
-    const char *nm = trIn(l, "lang.name");
-    o["n"] = nm ? nm : LANG_CODES[l];
-  }
   d["ssid"]           = numKnownNets ? knownNets[0].ssid : "";
   d["wifiSt"]         = portalActive ? "ap" : (WiFi.status() == WL_CONNECTED ? "up" : "down");
   d["ip"]             = WiFi.localIP().toString();
   d["heap"]           = ESP.getFreeHeap() / 1024;
   d["lat"]            = cfgLat;
   d["lon"]            = cfgLon;
+  d["autoLoc"]        = cfgAutoLoc;
   d["tz"]             = tzOffsetSec;
   d["tzRule"]         = cfgTzRule;
   d["utcNow"]         = currentUtcOffsetSec();
@@ -412,7 +453,6 @@ void processTgQueue() {
     case TGC_ORIENT:     ctlSetOrient(r.intArg); break;
     case TGC_TEMPUNIT:   ctlSetTempUnit(r.intArg != 0); break;
     case TGC_CLOCK24:    ctlSet24h(r.intArg != 0); break;
-    case TGC_LANG:       ctlSetLang(r.intArg); break;
     case TGC_INTERVAL:   ctlSetInterval(r.intArg); break;
     case TGC_ADD_EVENT: {
       int p1 = r.strArg.indexOf('|');
@@ -435,11 +475,49 @@ void processTgQueue() {
       String t = (p1 >= 0) ? r.strArg.substring(0, p1) : r.strArg;
       String s = (p1 >= 0) ? ((p2 >= 0) ? r.strArg.substring(p1 + 1, p2) : r.strArg.substring(p1 + 1)) : "";
       String ic = (p2 >= 0) ? r.strArg.substring(p2 + 1) : "star";
+      String col = r.colorArg.length() ? r.colorArg : String("#64dcff");
       t.trim(); s.trim(); ic.trim();
-      startCard(t, s, ic, "#64dcff", 0);
+      startCard(t, s, ic, col, r.durArg);
       break;
     }
     case TGC_CAST_CLEAR: startCast(); break;
+    case TGC_AUTOLOC: {
+      int comma = r.strArg.indexOf(',');
+      if (comma > 0) {
+        String la = r.strArg.substring(0, comma);
+        String lo = r.strArg.substring(comma + 1);
+        if (abs(r.intArg - currentUtcOffsetSec()) > 1800) {
+          tzOffsetSec = r.intArg;
+          cfgTzRule[0] = '\0';
+          applyTimezone();
+        }
+        ctlSetLoc(la, lo, true);
+        String msg = "Auto-loc: ";
+        if (r.colorArg.length()) msg += r.colorArg + " ";
+        msg += "(" + la + ", " + lo + ")";
+        logLine(msg);
+      }
+      break;
+    }
+    case TGC_TWITCH_ALERT: {
+      int p1 = r.strArg.indexOf('|');
+      int p2 = (p1 >= 0) ? r.strArg.indexOf('|', p1 + 1) : -1;
+      String u = (p1 >= 0) ? r.strArg.substring(0, p1) : r.strArg;
+      String t = (p1 >= 0) ? ((p2 >= 0) ? r.strArg.substring(p1 + 1, p2) : r.strArg.substring(p1 + 1)) : "";
+      String g = (p2 >= 0) ? r.strArg.substring(p2 + 1) : "";
+      triggerTwitchAlert(u, t, g);
+      break;
+    }
+    case TGC_NOTIF: {
+      int p1 = r.strArg.indexOf('|');
+      int p2 = (p1 >= 0) ? r.strArg.indexOf('|', p1 + 1) : -1;
+      String id  = (p1 >= 0) ? r.strArg.substring(0, p1) : "";
+      String snd = (p1 >= 0) ? ((p2 >= 0) ? r.strArg.substring(p1 + 1, p2) : r.strArg.substring(p1 + 1)) : r.strArg;
+      String txt = (p2 >= 0) ? r.strArg.substring(p2 + 1) : "";
+      notifPush(id, snd, txt);
+      break;
+    }
+    case TGC_NOTIF_CLEAR: notifClear(r.strArg); break;
     case TGC_REBOOT:     delay(250); ESP.restart(); break;
     default: break;
   }

@@ -28,7 +28,7 @@ void startCelebration(const String &type, const String &message) {
   celebType    = type.length() ? type : "custom";
   celebMsg     = message;
   if (!celebMsg.length())                           // default banner per type
-    celebMsg = tr(celebType == "birthday" ? "panel.celeb.birthday" : "panel.celeb.custom");
+    celebMsg = (celebType == "birthday") ? "HAPPY BIRTHDAY!" : "CELEBRATE!";
   celebMsg = utf8ToUpper(celebMsg);
   celebPhase   = 0;
   celebPhaseAt = millis();
@@ -47,7 +47,7 @@ void runCelebration() {
       int res = 1;
       if (playGifFrameIfDue(&res)) {
         panelPresent();
-        if (res == 0) gif.reset();
+        if (res == 0 && gif) gif->reset();
       }
     } else if (frameDue) {
       dma->fillScreen(0);
@@ -147,7 +147,7 @@ void runTest() {
     static uint32_t scrollStepAt = 0;
     if (scrollStepAt != testStepAt) {
       scrollStepAt = testStepAt;
-      scrollText = tr("panel.test.msg");
+      scrollText = "HELLO! THIS IS A TEST MESSAGE";
       scrollX = PANEL_W;
     }
     if (renderScroll(C_MSG)) panelPresent();
@@ -168,7 +168,7 @@ void runTest() {
     static uint32_t partyScrollStepAt = 0;
     if (partyScrollStepAt != testStepAt) {
       partyScrollStepAt = testStepAt;
-      scrollText = tr("panel.celeb.time");
+      scrollText = "CELEBRATION TIME!";
       scrollX = PANEL_W;
     }
     if (renderScroll(C_MSG)) {
@@ -191,7 +191,7 @@ void runTest() {
     int res = 1;
     if (playGifFrameIfDue(&res)) {
       panelPresent();
-      if (res == 0) gif.reset();
+      if (res == 0 && gif) gif->reset();
     }
     return;
   }

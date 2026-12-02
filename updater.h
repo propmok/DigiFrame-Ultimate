@@ -1,12 +1,15 @@
 /* DigiFrame — the OTA install path, shared by the manual upload and the one-click update */
 #pragma once
 
+void httpsStart();
+void httpsStop();
+
 void otaScreen(const String &line) {
   if (!dma) return;
   for (int b = 0; b < 2; b++) {
     dma->fillScreen(0);
     dma->setTextSize(1);
-    drawText(2, 20, tr("panel.updating"), 1, C_MSG);
+    drawText(2, 20, "UPDATING", 1, C_MSG);
     dma->setTextColor(C_TEMP);
     dma->setCursor(2, 34);
     dma->print(line);
@@ -16,6 +19,7 @@ void otaScreen(const String &line) {
 
 void otaQuiesce() {
   uint32_t before = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+  httpsStop();
   netQuiesce = true;
   uint32_t t0 = millis();
   while ((!tgIdle || !weatherIdle) && millis() - t0 < 15000) delay(20);
@@ -35,6 +39,7 @@ void otaResume() {
   if (weatherTaskHandle) vTaskResume(weatherTaskHandle);
   if (mqttTaskHandle)    vTaskResume(mqttTaskHandle);
   netQuiesce = false;
+  if (mode == MODE_CAST) httpsStart();
 }
 
 bool otaLooksLikeApp(const uint8_t *buf, size_t n) {
@@ -83,7 +88,7 @@ void loadUpdateErr() {
 }
 
 bool updUrlAllowed(const String &u) {
-  return u.startsWith("https://github.com" UPDATE_REPO "/releases/download/");
+  return u.startsWith("https://github.com/" UPDATE_REPO "/releases/download/");
 }
 
 void updateInstall() {

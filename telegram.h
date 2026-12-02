@@ -11,7 +11,7 @@ void tgInstallBinDocument(const String &chatId, const String &fileId, const Stri
   WiFiClientSecure apiCli;
   apiCli.setInsecure();
   HTTPClient http;
-  String metaUrl = "https://telegram.org" + botToken + "/getFile?file_id=" + fileId;
+  String metaUrl = "https://api.telegram.org/bot" + botToken + "/getFile?file_id=" + fileId;
   if (!http.begin(apiCli, metaUrl) || http.GET() != 200) {
     http.end();
     bot.sendMessage(chatId, "❌ Failed to query Telegram getFile");
@@ -20,7 +20,7 @@ void tgInstallBinDocument(const String &chatId, const String &fileId, const Stri
   String metaBody = http.getString();
   http.end();
 
-  JsonDocument doc;
+  JsonDocument doc(&psramJsonAlloc);
   if (deserializeJson(doc, metaBody) != DeserializationError::Ok || !doc["ok"]) {
     bot.sendMessage(chatId, "❌ Invalid getFile response (file > 20 MB?)");
     return;
@@ -43,7 +43,7 @@ void tgInstallBinDocument(const String &chatId, const String &fileId, const Stri
     return;
   }
 
-  String dlUrl = "https://telegram.org" + botToken + "/" + filePath;
+  String dlUrl = "https://api.telegram.org/file/bot" + botToken + "/" + filePath;
   WiFiClientSecure dlCli;
   dlCli.setInsecure();
   dlCli.setTimeout(20);
@@ -142,7 +142,7 @@ void handleTgMessages(int n) {
                  "*Settings & OTA*\n"
                  "📎 Attach `DigiFrame.ino.bin` to flash wirelessly!\n"
                  "/bright <1-255> | /orient [0|90|180|270]\n"
-                 "/temp <c|f> | /time <12|24> | /lang <code>\n"
+                 "/temp <c|f> | /time <12|24>\n"
                  "/cameo <mins> | /events | /addevent | /delevent\n"
                  "/status | /reboot";
       bot.sendMessage(chat_id, h, "Markdown");
@@ -237,11 +237,6 @@ void handleTgMessages(int n) {
       bool h24 = (arg != "12");
       tgEnqueue(TGC_CLOCK24, h24 ? 1 : 0, "");
       bot.sendMessage(chat_id, h24 ? "🕒 Clock set to 24-hour" : "🕒 Clock set to 12-hour");
-    } else if (text.startsWith("/lang ")) {
-      String arg = text.substring(6); arg.trim(); arg.toLowerCase();
-      int found = -1;
-      for (uint8_t l = 0; l < LANG_COUNT; l++) if (arg == LANG_CODES[l] || arg == String(l)) { found = l; break; }
-      if (found >= 0) { tgEnqueue(TGC_LANG, found, ""); bot.sendMessage(chat_id, "🌐 Language set to " + String(LANG_CODES[found])); }
     } else if (text.startsWith("/cameo ")) {
       int mins = text.substring(7).toInt();
       tgEnqueue(TGC_INTERVAL, mins, "");

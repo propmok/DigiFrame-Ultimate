@@ -7,8 +7,7 @@ extern std::array<volatile uint8_t, 16> bleEqBands;
 extern volatile uint32_t bleEqLastAt;
 
 /* ---- Shared state for extra modes ---- */
-uint16_t *castBuf        = nullptr;       // 64x64 RGB565 frame buffer (8192 bytes)
-uint32_t  castLastAt     = 0;
+volatile uint32_t castLastAt = 0;
 
 String    cardTitle      = "";
 String    cardSub        = "";
@@ -73,6 +72,7 @@ void startCast() {
   closeGif();
   memset(castBuf, 0, PANEL_W * PANEL_H * 2);
   castLastAt = millis();
+  castDirty = true;
   mode = MODE_CAST;
   logLine("Mode -> CAST");
 }
@@ -88,14 +88,23 @@ void castSetFrameHex(const String &hex) {
     castBuf[i] = dma->color565(r, g, b);
   }
   castLastAt = millis();
+  castDirty = true;
   mode = MODE_CAST;
 }
 
-void castSetFrame565(const uint8_t *data, size_t len) {
+void castSetFrame565(const uint8_t *data, size_t len, bool fromBgTask = false) {
   if (!castAlloc() || len < PANEL_W * PANEL_H * 2) return;
+  portENTER_CRITICAL(&castMux);
   memcpy(castBuf, data, PANEL_W * PANEL_H * 2);
+  portEXIT_CRITICAL(&castMux);
   castLastAt = millis();
-  mode = MODE_CAST;
+  castDirty = true;
+  if (fromBgTask) {
+    if (mode != MODE_CAST) castPending = true;
+  } else {
+    if (mode != MODE_CAST) closeGif();
+    mode = MODE_CAST;
+  }
 }
 
 void castDrawPixel(int x, int y, uint8_t r, uint8_t g, uint8_t b) {
@@ -103,20 +112,23 @@ void castDrawPixel(int x, int y, uint8_t r, uint8_t g, uint8_t b) {
   if (x >= 0 && x < PANEL_W && y >= 0 && y < PANEL_H) {
     castBuf[y * PANEL_W + x] = dma->color565(r, g, b);
     castLastAt = millis();
+    castDirty = true;
     mode = MODE_CAST;
   }
 }
 
 void runCast() {
-  if (!frameDue || !castBuf) return;
-  dma->fillScreen(0);
+  if (!castDirty || !castBuf || !dma) return;
+  castDirty = false;
+  portENTER_CRITICAL(&castMux);
   for (int y = 0; y < PANEL_H; y++) {
+    uint16_t *row = castBuf + y * PANEL_W;
     for (int x = 0; x < PANEL_W; x++) {
-      uint16_t c = castBuf[y * PANEL_W + x];
-      if (c) dma->drawPixel(x, y, c);
+      dma->drawPixel(x, y, row[x]);
     }
   }
-  panelPresent();
+  portEXIT_CRITICAL(&castMux);
+  dma->flipDMABuffer();
 }
 // --- BOX 3 OF 8 ---
 /* ==================== 2. CARD MODE (Status / Alert Card) ==================== */
@@ -140,6 +152,7 @@ void startCard(const String &title, const String &sub, const String &icon,
 
 void startCard(const String &title, const String &sub, const String &icon,
                const String &hexColor, uint32_t sec) {
+  cardBadgeImg = nullptr;
   startCard(title, sub, icon, hexColor, sec, "#000000", "", true, 1);
 }
 
@@ -192,18 +205,32 @@ void runCard() {
       dma->drawRect(0, 0, PANEL_W, PANEL_H, cardColor);
     }
   }
-  drawCardBadge(32, 15, cardColor, frameNo);
+  int textBaseY = 30;
+  if (cardBadgeImg) {
+    const int bx = (PANEL_W - 24) / 2;
+    const int by = 4;
+    dma->drawRect(bx - 1, by - 1, 26, 26, cardColor);
+    for (int py = 0; py < 24; py++) {
+      for (int px = 0; px < 24; px++) {
+        dma->drawPixel(bx + px, by + py, cardBadgeImg[py * 24 + px]);
+      }
+    }
+    textBaseY = 32;
+  } else {
+    drawCardBadge(32, 15, cardColor, frameNo);
+  }
   int titleW = textWidth(cardTitle, 1);
-  drawText(max(2, (PANEL_W - titleW) / 2), 30, cardTitle, 1, cardTextCol);
+  drawText(max(2, (PANEL_W - titleW) / 2), textBaseY, cardTitle, 1, cardTextCol);
   if (cardSub.length()) {
     int tw = textWidth(cardSub, 1);
+    int subY = textBaseY + 14;
     if (tw <= PANEL_W - 6) {
-      drawText(max(2, (PANEL_W - tw) / 2), 44, cardSub, 1, C_TEMP);
+      drawText(max(2, (PANEL_W - tw) / 2), subY, cardSub, 1, C_TEMP);
     } else {
       int span = tw + 16;
       int ox = 3 - (int)((frameNo / 2) % span);
-      drawText(ox, 44, cardSub, 1, C_TEMP);
-      drawText(ox + span, 44, cardSub, 1, C_TEMP);
+      drawText(ox, subY, cardSub, 1, C_TEMP);
+      drawText(ox + span, subY, cardSub, 1, C_TEMP);
     }
   }
   panelPresent();

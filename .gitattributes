@@ -1,2 +1,9 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Auto detect text files and enforce LF line endings
+* text=auto eol=lf
+*.bin binary
+*.elf binary
+*.gif binary
+*.png binary
+*.jpg binary
+*.565 binary
+*.der binary

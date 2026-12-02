@@ -1,9 +1,6 @@
 /* DigiFrame — Weather, Sparkline, Air Quality, Aurora Kp, ISS Pass, Twitch/YouTube & RSS Poller */
 #pragma once
 
-void startCard(const String &title, const String &sub, const String &icon, const String &hexCol, uint32_t durMs);
-void ctlSendMsg(const String &txt, bool pinned);
-
 int calcMoonPhaseIndex() {
   if (tmNow.tm_year <= 120) return 0;
   time_t now = time(nullptr);
@@ -14,79 +11,103 @@ int calcMoonPhaseIndex() {
 }
 
 void fetchWeather() {
-  WiFiClientSecure c;
-  c.setInsecure();
+  WiFiClient plain;
   HTTPClient http;
+  http.setTimeout(8000);
+  http.setReuse(false);
 
-  // 1. Open-Meteo Current Weather + Wind Gusts + Next 12h Temp Sparkline
-  String url = String("https://open-meteo.com") + cfgLat +
+  // 1. Open-Meteo Current Weather + Wind Gusts + Next 12h Temp Sparkline (HTTP avoids 40KB TLS heap)
+  String url = String("http://api.open-meteo.com/v1/forecast?latitude=") + cfgLat +
                "&longitude=" + cfgLon +
                "&current=temperature_2m,apparent_temperature,weather_code,wind_gusts_10m"
                "&hourly=temperature_2m&forecast_hours=12";
-  if (http.begin(c, url) && http.GET() == 200) {
-    JsonDocument doc;
-    if (deserializeJson(doc, http.getString()) == DeserializationError::Ok) {
-      wTemp = doc["current"]["temperature_2m"].as<float>();
-      wFeelsLike = doc["current"]["apparent_temperature"].as<float>();
-      wCode = doc["current"]["weather_code"].as<int>();
-      wGusts = doc["current"]["wind_gusts_10m"].as<float>();
+  int rc = -1;
+  if (http.begin(plain, url)) {
+    rc = http.GET();
+    if (rc == 200) {
+      JsonDocument doc(&psramJsonAlloc);
+      if (deserializeJson(doc, http.getString()) == DeserializationError::Ok) {
+        wTemp = doc["current"]["temperature_2m"].as<float>();
+        wFeelsLike = doc["current"]["apparent_temperature"].as<float>();
+        wCode = doc["current"]["weather_code"].as<int>();
+        wGusts = doc["current"]["wind_gusts_10m"].as<float>();
 
-      JsonArray arr = doc["hourly"]["temperature_2m"].as<JsonArray>();
-      if (!arr.isNull() && arr.size() >= 12) {
-        for (int i = 0; i < 12; i++) wHourly[i] = arr[i].as<float>();
-        wHasHourly = true;
+        JsonArray arr = doc["hourly"]["temperature_2m"].as<JsonArray>();
+        if (!arr.isNull() && arr.size() >= 12) {
+          for (int i = 0; i < 12; i++) wHourly[i] = arr[i].as<float>();
+          wHasHourly = true;
+        }
+      } else {
+        logLine("Weather JSON parse fail");
       }
+    } else {
+      logLine("Weather HTTP fail: " + String(rc));
     }
+  } else {
+    logLine("Weather begin fail");
   }
   http.end();
 
-  // 2. Open-Meteo Air Quality (Thunder Bay / Configured Lat-Lon: US AQI + PM2.5)
-  String aqUrl = String("https://open-meteo.com") + cfgLat +
+  // 2. Open-Meteo Air Quality (HTTP avoids TLS heap exhaustion)
+  String aqUrl = String("http://air-quality-api.open-meteo.com/v1/air-quality?latitude=") + cfgLat +
                  "&longitude=" + cfgLon + "&current=us_aqi,pm2_5";
-  if (http.begin(c, aqUrl) && http.GET() == 200) {
-    JsonDocument aqDoc;
-    if (deserializeJson(aqDoc, http.getString()) == DeserializationError::Ok) {
-      wAqi = aqDoc["current"]["us_aqi"].as<int>();
-      wPm25 = aqDoc["current"]["pm2_5"].as<float>();
-      if (wAqi > 100 && !aqiAlerted) {
-        aqiAlerted = true;
-        startCard("AIR ALERT", "AQI " + String(wAqi) + " PM" + String((int)wPm25), "warn", "#ff7722", 12000);
-      } else if (wAqi <= 90) {
-        aqiAlerted = false;
-      }
-    }
-  }
-  http.end();
-
-  // 3. NOAA SWPC Planetary Kp Index (Aurora Borealis Forecast)
-  if (http.begin(c, "https://noaa.gov") && http.GET() == 200) {
-    String body = http.getString();
-    int lastBracket = body.lastIndexOf('[');
-    if (lastBracket > 0) {
-      String tail = body.substring(lastBracket);
-      int q1 = tail.indexOf("\",\"");
-      if (q1 > 0) {
-        int q2 = tail.indexOf('\"', q1 + 3);
-        if (q2 > q1 + 3) {
-          auroraKp = tail.substring(q1 + 3, q2).toFloat();
-          if (auroraKp >= 5.0f && !auroraAlerted) {
-            auroraAlerted = true;
-            startCard("AURORA!", "Kp " + String(auroraKp, 1) + " Look North", "star", "#33ff88", 15000);
-          } else if (auroraKp < 4.5f) {
-            auroraAlerted = false;
-          }
+  if (http.begin(plain, aqUrl)) {
+    int arc = http.GET();
+    if (arc == 200) {
+      JsonDocument aqDoc(&psramJsonAlloc);
+      if (deserializeJson(aqDoc, http.getString()) == DeserializationError::Ok) {
+        wAqi = aqDoc["current"]["us_aqi"].as<int>();
+        wPm25 = aqDoc["current"]["pm2_5"].as<float>();
+        if (wAqi > 100 && !aqiAlerted) {
+          aqiAlerted = true;
+          tgEnqueueCard("AIR ALERT", "AQI " + String(wAqi) + " PM" + String((int)wPm25), "warn", "#ff7722", 12000);
+        } else if (wAqi <= 90) {
+          aqiAlerted = false;
         }
       }
     }
   }
   http.end();
+  plain.stop();
+
+  if (rc == 200 && !isnan(wTemp)) {
+    logLine("Weather: " + String(wTemp, 1) + "C code=" + String(wCode) + " AQI=" + String(wAqi));
+  }
+
+  // 3. NOAA SWPC Planetary Kp Index (only attempt TLS when contiguous internal block allows)
+  if (heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) >= 36000) {
+    WiFiClientSecure c;
+    c.setInsecure();
+    if (http.begin(c, "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json") && http.GET() == 200) {
+      String body = http.getString();
+      int lastBracket = body.lastIndexOf('[');
+      if (lastBracket > 0) {
+        String tail = body.substring(lastBracket);
+        int q1 = tail.indexOf("\",\"");
+        if (q1 > 0) {
+          int q2 = tail.indexOf('\"', q1 + 3);
+          if (q2 > q1 + 3) {
+            auroraKp = tail.substring(q1 + 3, q2).toFloat();
+            if (cfgAuroraAlert && auroraKp >= 5.0f && !auroraAlerted) {
+              auroraAlerted = true;
+              tgEnqueueCard("AURORA!", "Kp " + String(auroraKp, 1) + " Look North", "star", "#33ff88", 15000);
+            } else if (auroraKp < 4.5f) {
+              auroraAlerted = false;
+            }
+          }
+        }
+      }
+    }
+    http.end();
+  }
 }
 void checkIssOverhead() {
-  if (tmNow.tm_year <= 120 || (tmNow.tm_hour >= 7 && tmNow.tm_hour < 18)) return;
+  if (!cfgIssAlert || tmNow.tm_year <= 120 || (tmNow.tm_hour >= 7 && tmNow.tm_hour < 18)) return;
   WiFiClient plain;
   HTTPClient http;
-  if (http.begin(plain, "http://open-notify.org") && http.GET() == 200) {
-    JsonDocument doc;
+  http.setTimeout(8000);
+  if (http.begin(plain, "http://api.open-notify.org/iss-now.json") && http.GET() == 200) {
+    JsonDocument doc(&psramJsonAlloc);
     if (deserializeJson(doc, http.getString()) == DeserializationError::Ok) {
       float issLat = doc["iss_position"]["latitude"].as<float>();
       float issLon = doc["iss_position"]["longitude"].as<float>();
@@ -97,7 +118,7 @@ void checkIssOverhead() {
       float distDeg = sqrtf(dLat * dLat + dLon * dLon);
       if (distDeg <= 7.5f && !issAlerted) {
         issAlerted = true;
-        startCard("ISS PASS", "Look Up Overhead!", "star", "#64dcff", 14000);
+        tgEnqueueCard("ISS PASS", "Look Up Overhead!", "star", "#64dcff", 14000);
       } else if (distDeg > 12.0f) {
         issAlerted = false;
       }
@@ -110,23 +131,27 @@ void pollMediaFeeds() {
   WiFiClientSecure c;
   c.setInsecure();
   HTTPClient http;
+  http.setTimeout(8000);
 
   if (twitchWatch.length()) {
     int start = 0;
     String foundLive = "";
     while (start < (int)twitchWatch.length()) {
       int comma = twitchWatch.indexOf(',', start);
-      String user = (comma >= 0) ? twitchWatch.substring(start, comma) : twitchWatch.substring(start);
+      String entry = (comma >= 0) ? twitchWatch.substring(start, comma) : twitchWatch.substring(start);
       start = (comma >= 0) ? comma + 1 : twitchWatch.length();
-      user.trim(); user.toLowerCase();
+      int colon = entry.indexOf(':');
+      String user = (colon >= 0) ? entry.substring(0, colon) : entry;
+      String gifHint = (colon >= 0) ? entry.substring(colon + 1) : "";
+      user.trim(); user.toLowerCase(); gifHint.trim();
       if (!user.length()) continue;
 
-      if (http.begin(c, "https://twitch.tv")) {
+      if (http.begin(c, "https://gql.twitch.tv/gql")) {
         http.addHeader("Client-ID", "kimne78kx3ncx6brgo4mv6wki5h1ko");
         http.addHeader("Content-Type", "application/json");
         String q = "{\"query\":\"query{user(login:\\\"" + user + "\\\"){displayName stream{title viewersCount}}}\"}";
         if (http.POST(q) == 200) {
-          JsonDocument doc;
+          JsonDocument doc(&psramJsonAlloc);
           if (deserializeJson(doc, http.getString()) == DeserializationError::Ok) {
             JsonVariant st = doc["data"]["user"]["stream"];
             if (!st.isNull()) {
@@ -135,7 +160,7 @@ void pollMediaFeeds() {
               foundLive = dName;
               if (twitchLiveNow != dName) {
                 twitchLiveNow = dName;
-                startCard("TWITCH LIVE", dName + ": " + title, "play", "#9146ff", 14000);
+                tgEnqueue(TGC_TWITCH_ALERT, 0, user + "|" + dName + ": " + title + "|" + gifHint);
               }
               http.end();
               break;
@@ -149,7 +174,7 @@ void pollMediaFeeds() {
   }
 
   if (ytChannelId.length()) {
-    String rssUrl = "https://youtube.com" + ytChannelId;
+    String rssUrl = "https://www.youtube.com/feeds/videos.xml?channel_id=" + ytChannelId;
     if (http.begin(c, rssUrl) && http.GET() == 200) {
       String xml = http.getString();
       int v1 = xml.indexOf("<yt:videoId>");
@@ -161,7 +186,7 @@ void pollMediaFeeds() {
         String title = (t1 > 0 && t2 > t1) ? xml.substring(t1 + 7, t2) : "New Upload";
         if (ytLastVideoId.length() && ytLastVideoId != vid) {
           ytLiveOrNewTitle = title;
-          startCard("NEW YOUTUBE", title, "play", "#ff2222", 14000);
+          tgEnqueueCard("NEW YOUTUBE", title, "play", "#ff2222", 14000);
         }
         ytLastVideoId = vid;
       }
@@ -182,7 +207,7 @@ void pollMediaFeeds() {
           hl.replace("]]>", "");
           hl.trim();
           if (hl.length() && rssLastTitle.length() && rssLastTitle != hl) {
-            ctlSendMsg("NEWS: " + hl, false);
+            tgEnqueue(TGC_MSG, 0, "NEWS: " + hl);
           }
           rssLastTitle = hl;
         }
@@ -263,13 +288,47 @@ void drawWeatherIconAnim(int x, int y, uint32_t f) {
   }
 }
 
+bool fetchAutoLocation() {
+  WiFiClient plain;
+  HTTPClient http;
+  http.setTimeout(6000);
+  if (!http.begin(plain, "http://ip-api.com/json/?fields=status,lat,lon,city,offset")) {
+    return false;
+  }
+  bool ok = false;
+  if (http.GET() == 200) {
+    JsonDocument doc(&psramJsonAlloc);
+    if (deserializeJson(doc, http.getString()) == DeserializationError::Ok &&
+        doc["status"] == "success" &&
+        doc["lat"].is<float>() && doc["lon"].is<float>()) {
+      float lat = doc["lat"].as<float>();
+      float lon = doc["lon"].as<float>();
+      int off   = doc["offset"] | currentUtcOffsetSec();
+      String city = doc["city"] | "";
+      tgEnqueue(TGC_AUTOLOC, off, String(lat, 4) + "," + String(lon, 4), 0, city);
+      ok = true;
+    }
+  }
+  http.end();
+  return ok;
+}
+
 void weatherTask(void *pv) {
   (void)pv;
-  uint32_t lastWeather = 0, lastMedia = 0, lastIss = 0;
+  uint32_t lastWeather = 0, lastMedia = 0, lastIss = 0, lastAutoLocTry = 0;
+  bool autoLocDone = false;
   for (;;) {
-    if (!netQuiesce && WiFi.status() == WL_CONNECTED) {
+    if (!netQuiesce && mode != MODE_CAST && WiFi.status() == WL_CONNECTED) {
       uint32_t ms = millis();
-      if (weatherNow || !lastWeather || (ms - lastWeather >= 900000UL)) {
+      if (autoLocNow || (cfgAutoLoc && !autoLocDone && (!lastAutoLocTry || ms - lastAutoLocTry >= 60000UL))) {
+        weatherIdle = false;
+        autoLocNow = false;
+        lastAutoLocTry = ms;
+        if (fetchAutoLocation()) autoLocDone = true;
+        weatherIdle = true;
+      }
+      uint32_t weatherPeriod = (wCode < 0) ? 60000UL : 900000UL;
+      if (weatherNow || !lastWeather || (ms - lastWeather >= weatherPeriod)) {
         weatherIdle = false; weatherNow = false; lastWeather = ms;
         fetchWeather();
         weatherIdle = true;

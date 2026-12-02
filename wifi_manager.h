@@ -30,6 +30,7 @@ void wifiRestartMdns() {
   MDNS.end();
   if (MDNS.begin(slug.c_str())) {
     MDNS.addService("http", "tcp", 80);
+    MDNS.addService("https", "tcp", 443);
     logLine("mDNS: http://" + slug + ".local");
   }
 }
@@ -52,6 +53,10 @@ void wifiEventsInit() {
     wifiLearned.ch   = c.channel;
     wifiLearnedDirty = true;
   }, ARDUINO_EVENT_WIFI_STA_CONNECTED);
+
+  WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t) {
+    wifiGotIpDirty = true;
+  }, ARDUINO_EVENT_WIFI_STA_GOT_IP);
 }
 
 static int wifiVisibleNets(int sc, int8_t *net, int16_t *scan) {
@@ -193,6 +198,13 @@ void wifiManagerTick() {
     if (netsPromote(knownNets, numKnownNets, k.ssid, k.bssid, k.ch)) {
       saveWifiNets();
       logLine("WiFi: remembered '" + String(k.ssid) + "' on ch " + String(k.ch));
+    }
+  }
+  if (wifiGotIpDirty) {
+    wifiGotIpDirty = false;
+    if (!portalActive && WiFi.status() == WL_CONNECTED) {
+      wifiRestartMdns();
+      applyTimezone();
     }
   }
 

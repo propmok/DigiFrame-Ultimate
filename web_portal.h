@@ -43,26 +43,32 @@ button.tu{min-width:48px;margin-left:6px}button.tu.off{background:#23233a;color:
  border-radius:8px;background:#2b2614;border:1px solid #6b5a2f;color:#f0e6c8}
 #panban .g{flex:1;min-width:0}#panban button{padding:6px 10px;font-size:12px;white-space:nowrap}</style>
 </head><body><h1>&#9200; DigiFrame</h1>
-<div id=strip data-t=web.strip.connecting>connecting&hellip;</div>
+<div id=strip>connecting&hellip;</div>
 <div id=panban></div>
 <input type=radio name=tab id=t1 checked><input type=radio name=tab id=t2><input type=radio name=tab id=t3><input type=radio name=tab id=t4>
-<div class=tabs><label for=t1 data-t=web.tab.now>Now</label><label for=t2>Fun</label>
-<label for=t3 data-t=web.tab.content>Content</label><label for=t4 data-t=web.tab.settings>Settings</label></div>
+<div class=tabs><label for=t1>Now</label><label for=t2>Fun</label>
+<label for=t3>Content</label><label for=t4>Settings</label></div>
 <div class=pane id=p1>
-<div class=row><button onclick="api('stop')" data-t=web.now.back>&#9209; Back to clock</button>
-<button onclick="api('celebrate')" data-t=web.now.celebrate>&#127881; Celebration</button></div>
-<fieldset><legend data-t=web.msg.legend>Send a message</legend>
-<input id=m placeholder="Hello!" data-tp=web.msg.ph style="width:64%">
-<button onclick="api('msg','t='+encodeURIComponent(m.value))" data-t=web.msg.send>Send</button></fieldset>
-<fieldset><legend data-t=web.bright.legend>Brightness</legend>
+<div class=row><button onclick="api('stop')">&#9209; Back to clock</button>
+<button onclick="api('celebrate')">&#127881; Celebration</button></div>
+<fieldset><legend>Send a message</legend>
+<input id=m placeholder="Hello!" style="width:64%">
+<button onclick="api('msg','t='+encodeURIComponent(m.value))">Send</button></fieldset>
+<fieldset><legend>Brightness</legend>
 <div class=row style="flex-wrap:nowrap"><input type=range min=1 max=255 value=100 id=b aria-label=brightness style="flex:1"
  oninput="bv.textContent=Math.round(this.value*100/255)+'%'"
  onchange="api('brightness','v='+b.value)"><span id=bv class=st style="min-width:36px;text-align:right;margin:0">39%</span></div></fieldset>
+<fieldset><legend>Notifications <span id=ncnt class=st></span></legend>
+<ul id=nl></ul>
+<div class=row><input id=nid placeholder="contact id (e.g. alex)" style="width:42%">
+<input id=ntxm placeholder="message" style="width:52%"></div>
+<div class=row><button onclick="sendNotif()">Send Alert</button>
+<button class=x onclick="api('notifclear')">Clear All</button></div></fieldset>
 </div>
 <div class=pane id=p2>
 <fieldset><legend>&#128250; Live Tab / YouTube Cast</legend>
-<button onclick="window.open('/cast','_blank')" style="width:100%;font-weight:600">&#128250; Open YouTube / Tab Caster</button>
-<div class=st>Streams any Firefox tab or window live onto the 64&times;64 display</div></fieldset>
+<button onclick="openCast()" style="width:100%;font-weight:600">&#128250; Open YouTube / Tab Caster (HTTPS)</button>
+<div class=st>Starts temporary HTTPS mode (pauses BLE while casting) so browser tab/screen capture works cleanly</div></fieldset>
 <fieldset><legend>&#10024; Ambient Animations</legend>
 <div class=row><label><input type=checkbox id=aclk checked> Show clock overlay</label></div>
 <div class=grid2>
@@ -105,30 +111,38 @@ button.tu{min-width:48px;margin-left:6px}button.tu.off{background:#23233a;color:
 <button onclick="sendCard()">Show Card</button></fieldset>
 </div>
 <div class=pane id=p3>
-<fieldset><legend data-t=web.gif.legend>GIFs (c_* = character pack)</legend><ul id=l></ul>
+<fieldset><legend>GIFs (c_* = character pack)</legend><ul id=l></ul>
 <input type=file id=f accept=".gif,image/gif" aria-label="GIF file"><br>
-<input id=n placeholder="name" data-tp=web.gif.name style="width:100px">
-<label><input type=checkbox id=p> <span data-t=web.gif.pack>character pack</span></label>
-<button onclick=up() data-t=web.gif.upload>Upload</button>
+<input id=n placeholder="name" style="width:100px">
+<label><input type=checkbox id=p> <span>character pack</span></label>
+<button onclick=up()>Upload</button>
 <div class=st id=gst>.gif only &middot; max 512 KB &middot; 64&times;64 px recommended (up to 128&times;128 auto-scaled)</div></fieldset>
-<fieldset><legend data-t=web.cameo.legend>Random cameo every</legend>
-<input id=iv type=number min=0 value=20 style="width:60px" aria-label="cameo interval"> <span data-t=web.cameo.unit>min (0 = off)</span>
-<button onclick="api('interval','m='+iv.value)" data-t=web.set>Set</button></fieldset>
-<fieldset><legend data-t=web.ev.legend>Special days</legend><ul id=ev></ul>
+<fieldset><legend>Random cameo every</legend>
+<input id=iv type=number min=0 value=20 style="width:60px" aria-label="cameo interval"> <span>min (0 = off)</span>
+<button onclick="api('interval','m='+iv.value)">Set</button></fieldset>
+<fieldset><legend>Special days</legend><ul id=ev></ul>
 <input id=ed placeholder="MM-DD" style="width:70px">
-<select id=et aria-label="day type"><option value=custom data-t=web.ev.custom>custom</option><option value=birthday data-t=web.ev.birthday>birthday</option></select>
-<input id=em placeholder="message" data-tp=web.ev.msg style="width:98%">
-<button onclick=addEv() data-t=web.ev.add>Add / update</button>
-<div class=st data-t=web.ev.hint>type drives the visual: custom = fireworks, birthday = cake</div></fieldset>
+<select id=et aria-label="day type"><option value=custom>custom</option><option value=birthday>birthday</option></select>
+<input id=em placeholder="message" style="width:98%">
+<button onclick=addEv()>Add / update</button>
+<div class=st>type drives the visual: custom = fireworks, birthday = cake</div></fieldset>
+<fieldset><legend>Contact Badges (24&times;24 Alert Photos)</legend><ul id=bl></ul>
+<div class=row><input id=bid placeholder="id (e.g. alex)" style="width:38%">
+<input id=bnm placeholder="display name" style="width:42%">
+<input id=bcol type=color value="#ff5078" style="padding:2px;height:34px;width:44px"></div>
+<div class=row><input type=file id=bimg accept="image/*" style="flex:1" onchange="prevBadge()">
+<canvas id=bcv width=24 height=24 style="width:36px;height:36px;border:1px solid #444;border-radius:4px;image-rendering:pixelated;background:#000"></canvas></div>
+<button onclick="saveBadge()">Save Contact Badge</button>
+<div class=st id=bst>Photo is resized in-browser to 24&times;24 for alert cards &amp; 8&times;8 for the clock bar</div></fieldset>
 </div>
 <div class=pane id=p4>
-<fieldset><legend data-t=web.tz.legend>Time zone</legend>
+<fieldset><legend>Time zone</legend>
 <select id=tzr aria-label="time zone" onchange=tzShow() style="width:98%"></select>
 <input id=tzc placeholder="CET-1CEST,M3.5.0,M10.5.0/3" aria-label="POSIX time-zone rule" style="width:94%;display:none">
-<input id=tz type=number step=0.25 placeholder="UTC offset (hours)" data-tp=web.tz.ph style="width:55%;display:none">
-<button onclick=saveTz() data-t=web.save>Save</button>
+<input id=tz type=number step=0.25 placeholder="UTC offset (hours)" style="width:55%;display:none">
+<button onclick=saveTz()>Save</button>
 <div class=st id=tzst></div>
-<div class=st data-t=web.tz.hint>pick your region and summer time switches by itself &mdash; clock updates right away</div></fieldset>
+<div class=st>pick your region and summer time switches by itself &mdash; clock updates right away</div></fieldset>
 <fieldset><legend>Manual Date &amp; Time (Offline)</legend>
 <div class=row>
 <input id=md type=date style="flex:1">
@@ -136,89 +150,126 @@ button.tu{min-width:48px;margin-left:6px}button.tu.off{background:#23233a;color:
 <button onclick="saveManTime()">Set</button>
 </div>
 <div class=st id=mtst>Use when running without WiFi / internet NTP</div></fieldset>
-<fieldset><legend data-t=web.loc.legend>Weather location</legend>
+<fieldset><legend>Weather location</legend>
 <input id=la placeholder="latitude" style="width:28%">
 <input id=lo placeholder="longitude" style="width:28%">
-<button onclick="api('loc','la='+encodeURIComponent(la.value)+'&lo='+encodeURIComponent(lo.value))" data-t=web.save>Save</button>
-<div class=st data-t=web.loc.hint>decimal degrees, e.g. 12.97 / 77.59 &mdash; weather refreshes right away</div></fieldset>
-<fieldset><legend data-t=web.wifi.legend>WiFi</legend>
+<button onclick="api('loc','la='+encodeURIComponent(la.value)+'&lo='+encodeURIComponent(lo.value))">Save</button>
+<div class=row><button type=button class=x onclick="autoLoc()">&#128205; Auto-detect from WiFi</button>
+<span class=st id=locst></span></div>
+<div class=st>decimal degrees, e.g. 12.97 / 77.59 &mdash; or auto-detect from WiFi IP</div></fieldset>
+<fieldset><legend>WiFi</legend>
 <ul id=wl></ul>
 <div class=row><button type=button class=x onclick="scanWifi()">&#128268; Scan 2.4 GHz networks</button>
 <span class=st id=wscst></span></div>
 <ul id=wscan style="margin-bottom:6px"></ul>
 <input id=ws placeholder="network name (SSID)" style="width:94%"><br>
-<input id=wp type=password placeholder="password" data-tp=web.wifi.pass style="width:60%">
-<button onclick="saveWifi()" data-t=web.wifi.save>Save &amp; connect</button>
+<input id=wp type=password placeholder="password" style="width:60%">
+<button onclick="saveWifi()">Save &amp; connect</button>
 <div class=st id=wst></div>
-<div class=st data-t=web.wifi.hint>saved networks are tried strongest first whenever the frame
+<div class=st>saved networks are tried strongest first whenever the frame
 boots or loses its connection &mdash; tap a name to update its password</div></fieldset>
-<fieldset><legend data-t=web.disp.legend>Display</legend>
+<fieldset><legend>Display</legend>
 <div class=row><button class=rot onclick=rot(-1) aria-label="rotate left" title="rotate left">&#10226;</button>
 <span id=oriv>0&deg;</span>
 <button class=rot onclick=rot(1) aria-label="rotate right" title="rotate right">&#10227;</button></div>
-<div class=st data-t=web.disp.rot.hint>rotates everything on the panel, for a frame hung on its side</div>
-<div class=row style="margin-top:10px"><span data-t=web.disp.temp>Temperature</span>
+<div class=st>rotates everything on the panel, for a frame hung on its side</div>
+<div class=row style="margin-top:10px"><span>Temperature</span>
 <button class=tu id=tuc onclick="setTU(0)">&deg;C</button><button class=tu id=tuf onclick="setTU(1)">&deg;F</button></div>
-<div class=row><span data-t=web.disp.clock>Clock</span>
+<div class=row><span>Clock</span>
 <button class=tu id=ck12 onclick="setCK(0)">12h</button><button class=tu id=ck24 onclick="setCK(1)">24h</button></div>
-<div class=row><span data-t=web.disp.lang>Language</span>
-<select id=lng aria-label=language onchange=setLang(this.value)></select></div></fieldset>
+<hr style="border:0;border-top:1px solid #2a2a3d;margin:10px 0">
+<div class=row><label><input type=checkbox id=nd> Auto-dim at night</label>
+<label><input type=checkbox id=nr> Red sleep clock</label></div>
+<div class=row><label>From <input id=ns type=number min=0 max=23 style="width:48px">h</label>
+<label>To <input id=ne type=number min=0 max=23 style="width:48px">h</label>
+<label>Dim <input id=nb type=number min=1 max=255 style="width:54px"></label>
+<button onclick="saveNight()">Save</button></div>
+<div class=st id=nst>Dimming hours use 24h clock (0&ndash;23); brightness 1&ndash;255</div></fieldset>
+<fieldset><legend>Clock Layout &amp; Colors</legend>
+<div class=row><label>Style <select id=csel><option value=0>Classic</option><option value=1>Minimal</option><option value=2>Detailed</option><option value=3>Analog</option></select></label></div>
+<div class=row><label>Time <input id=ctm type=color value="#ffffff" style="padding:2px;height:30px;width:42px"></label>
+<label>Date <input id=cdt type=color value="#a8aaad" style="padding:2px;height:30px;width:42px"></label>
+<label>Temp <input id=ctp type=color value="#ffe000" style="padding:2px;height:30px;width:42px"></label>
+<label>Acc <input id=cac type=color value="#00ffff" style="padding:2px;height:30px;width:42px"></label></div>
+<div class=row><label><input type=checkbox id=wsb checked> Sec bar</label>
+<label><input type=checkbox id=wpt checked> Particles</label>
+<label><input type=checkbox id=wsp checked> Sparkline</label>
+<label><input type=checkbox id=waq checked> AQI/Gust</label></div>
+<button onclick="saveLayout()">Save Layout</button> <span class=st id=lyst></span></fieldset>
+<fieldset><legend>Notifications</legend>
+<div class=row><label><input type=checkbox id=ntx checked> Show message text (uncheck for private &ldquo;NEW MESSAGE&rdquo;)</label></div>
+<div class=row><label>Clock bar <select id=nbar><option value=0>Off</option><option value=1>Top</option><option value=2>Bottom</option></select></label>
+<button onclick="saveNotifCfg()">Save</button> <span class=st id=ncst></span></div></fieldset>
+<fieldset><legend>Feeds (Twitch / YouTube / RSS)</legend>
+<input id=ftw placeholder="Twitch: user or user:gifname.gif (comma-sep)" style="width:94%"><br>
+<input id=fyt placeholder="YouTube Channel ID (UC...)" style="width:94%"><br>
+<input id=frs placeholder="RSS Feed URL" style="width:94%"><br>
+<button onclick="saveFeeds()">Save Feeds</button> <span class=st id=fdst></span>
+<div class=st>For Twitch GIF popups, use <b>user:name.gif</b> or upload <b>tw_user.gif</b> / <b>twitch.gif</b> in Content</div></fieldset>
 <fieldset><legend>Telegram</legend>
 <input id=tt placeholder="bot token (from @BotFather)" style="width:94%"><br>
 <input id=tc placeholder="allowed chat id" style="width:60%">
-<button onclick="api('tgconfig','t='+encodeURIComponent(tt.value)+'&c='+encodeURIComponent(tc.value))" data-t=web.save>Save</button>
+<button onclick="api('tgconfig','t='+encodeURIComponent(tt.value)+'&c='+encodeURIComponent(tc.value))">Save</button>
 <div class=st id=tst></div>
-<button onclick="api('tgtest')" data-t=web.tg.test>Test Telegram send</button></fieldset>
+<button onclick="api('tgtest')">Test Telegram send</button></fieldset>
 <fieldset><legend>Home Assistant (MQTT)</legend>
-<label><input type=checkbox id=mqe> <span data-t=web.mqtt.enable>enable</span></label><br>
+<label><input type=checkbox id=mqe> <span>enable</span></label><br>
 <input id=mqh placeholder="broker host/IP" style="width:60%">
 <input id=mqp type=number placeholder="1883" style="width:70px"><br>
 <input id=mqu placeholder="username (optional)" style="width:45%">
-<input id=mqw type=password placeholder="password" data-tp=web.wifi.pass style="width:45%">
-<button onclick=saveMqtt() data-t=web.save>Save</button>
-<div class=st data-t=web.mqtt.hint>the clock announces itself to Home Assistant via MQTT discovery</div></fieldset>
-<fieldset><legend data-t=web.pan.legend>Panel wiring</legend>
-<details><summary class=st style=cursor:pointer data-t=web.pan.open>change the HUB75 pins and driver</summary>
-<div class=st data-t=web.pan.hint>for matrix boards whose HUB75 pins are fixed by the PCB. Needs an ESP32-S3 with
+<input id=mqw type=password placeholder="password" style="width:45%">
+<button onclick=saveMqtt()>Save</button>
+<div class=st>the clock announces itself to Home Assistant via MQTT discovery</div></fieldset>
+<fieldset><legend>Panel wiring</legend>
+<details><summary class=st style=cursor:pointer>change the HUB75 pins and driver</summary>
+<div class=st>for matrix boards whose HUB75 pins are fixed by the PCB. Needs an ESP32-S3 with
 16 MB flash and octal PSRAM. New settings are tried for one boot: confirm them, or the frame goes back to
 the old wiring after 10 minutes or a power cycle.</div>
 <div id=pgrid></div>
-<div class=row><label><span data-t=web.pan.drv>driver chip</span> <select id=pdrv onchange=panMark()></select></label></div>
-<div class=row><label><input type=checkbox id=pclk> <span data-t=web.pan.clk>invert clock phase</span></label>
-<label><span data-t=web.pan.lat>latch blanking</span> <input id=plat type=number min=1 max=4 style="width:44px"></label></div>
-<div class=row><button class=x onclick="panFill(PAN.defaults)" data-t=web.pan.defaults>DigiFrame default</button>
-<button onclick=panTry() data-t=web.pan.try>Test these settings</button></div>
+<div class=row><label><span>driver chip</span> <select id=pdrv onchange=panMark()></select></label></div>
+<div class=row><label><input type=checkbox id=pclk> <span>invert clock phase</span></label>
+<label><span>latch blanking</span> <input id=plat type=number min=1 max=4 style="width:44px"></label></div>
+<div class=row><button class=x onclick="panFill(PAN.defaults)">DigiFrame default</button>
+<button onclick=panTry()>Test these settings</button></div>
 <div class=st id=pst></div></details></fieldset>
-<fieldset><legend data-t=web.fw.legend>Firmware</legend>
-<div class=st><span data-t=web.fw.running>running</span> <b id=fwv>&hellip;</b></div>
+<fieldset><legend>Firmware</legend>
+<div class=st><span>running</span> <b id=fwv>&hellip;</b></div>
 <div style="margin-top:8px">
 <input type=file id=fw accept=.bin aria-label="firmware image"><br>
-<button onclick=ota() data-t=web.fw.flash>&#9889; Upload &amp; flash</button>
-<div class=st id=ost data-t=web.fw.binhint>DigiFrame.ino.bin (app image) &mdash; frame reboots when done</div>
+<button onclick=ota()>&#9889; Upload &amp; flash</button>
+<div class=st id=ost>DigiFrame.ino.bin (app image) &mdash; frame reboots when done</div>
 </div></fieldset>
-<fieldset><legend data-t=web.log.legend>Logs (live)</legend>
+<fieldset><legend>Logs (live)</legend>
 <pre id=log style="background:#0a0a12;padding:8px;border-radius:6px;max-height:220px;overflow:auto;font-size:11px;white-space:pre-wrap;margin:0"></pre>
-<button onclick="loadLogs()" data-t=web.log.refresh>&#8635; Refresh</button></fieldset>
+<button onclick="loadLogs()">&#8635; Refresh</button></fieldset>
 </div>
 <script>
-let L={},CFG={};
-function T(k){return L[k]!=null?L[k]:k}
-function F(k,...a){return T(k).replace(/\{(\d+)\}/g,(m,i)=>a[i]!=null?a[i]:'')}
+let CFG={};
+const MODES=['setup','clock','message','GIF','celebration','test','wiring test','cast','card','arcade','ambient'];
 function esc(s){return String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))}
-async function loadLang(){try{L=await (await fetch('/api/i18n',{cache:'no-store'})).json();
- document.documentElement.lang=L.lang||'en';
- document.querySelectorAll('[data-t]').forEach(e=>{if(L[e.dataset.t]!=null)e.textContent=L[e.dataset.t]});
- document.querySelectorAll('[data-tp]').forEach(e=>{if(L[e.dataset.tp]!=null)e.placeholder=L[e.dataset.tp]})}
- catch(e){}}
-async function setLang(c){await fetch('/api/lang',{method:'POST',
- headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'v='+encodeURIComponent(c)});
- location.reload()}
 async function api(ep,body){await fetch('/api/'+ep,{method:'POST',
  headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body||''});load();loadLogs();loadCfg();loadEv();loadNets()}
 function amb(s){api('ambient','s='+s+'&c='+(aclk.checked?'1':'0'))}
+function openCast(){
+ const w=window.open('','_blank');
+ if(w)w.document.write('<body style="background:#141420;color:#eee;font-family:system-ui;text-align:center;padding:40px">Starting HTTPS Cast server...</body>');
+ fetch('/api/caststart',{method:'POST'}).then(r=>{
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const u='https://'+location.hostname+'/cast';
+  if(w)w.location.replace(u);else location.href=u;
+ }).catch(e=>{if(w)w.close();alert('Cast start failed: '+e)});
+}
 function arc(g){api('arcade','g='+g)}
 function pad(a){fetch('/api/pad',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'a='+encodeURIComponent(a)})}
 function sendCard(){api('card','t='+encodeURIComponent(ct.value)+'&s='+encodeURIComponent(cs.value)+'&i='+encodeURIComponent(ci.value)+'&c='+encodeURIComponent(cc.value))}
+async function autoLoc(){
+ locst.textContent='Detecting from WiFi...';
+ try{
+  const r=await fetch('/api/autoloc',{method:'POST'});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  setTimeout(()=>{loadCfg();loadLogs();locst.textContent='Updated from WiFi'},1800);
+ }catch(e){locst.textContent='Auto-detect failed'}
+}
 async function scanWifi(){
  wscst.textContent='Scanning...';
  for(let i=0;i<8;i++){
@@ -245,9 +296,9 @@ async function saveWifi(){
   wst.textContent=await r.text();loadNets();loadLogs()}
  catch(e){wst.textContent='Saved — check panel or http://digiframe.local'}}
 async function loadNets(){try{let j=await (await fetch('/api/wifinets')).json();
- wl.innerHTML=j.length?j.map(n=>`<li class=sp data-s="${esc(n.ssid)}"><span class=g title="${T('web.wifi.update')}" onclick="ws.value=this.parentNode.dataset.s;wp.focus()">${esc(n.ssid)}</span>`
-  +(n.cur?'<span class=on>'+esc(T('web.wifi.cur'))+'</span>':'')+`<button class=x onclick="api('wifidel','s='+encodeURIComponent(this.parentNode.dataset.s))" aria-label="${T('web.wifi.forget')}" title="${T('web.wifi.forget')}">&#10005;</button></li>`).join('')
-  :'<li class="sp st">'+esc(T('web.wifi.none'))+'</li>'}catch(e){}}
+ wl.innerHTML=j.length?j.map(n=>`<li class=sp data-s="${esc(n.ssid)}"><span class=g title="update password" onclick="ws.value=this.parentNode.dataset.s;wp.focus()">${esc(n.ssid)}</span>`
+  +(n.cur?'<span class=on>&#9679; connected</span>':'')+`<button class=x onclick="api('wifidel','s='+encodeURIComponent(this.parentNode.dataset.s))" aria-label="forget" title="forget">&#10005;</button></li>`).join('')
+  :'<li class="sp st">no saved networks yet</li>'}catch(e){}}
 let ORI=0;
 function showOri(){oriv.textContent=ORI*90+String.fromCharCode(176)}
 function rot(d){ORI=(ORI+d+4)%4;showOri();api('orient','v='+ORI)}
@@ -269,28 +320,94 @@ async function up(){
  gst.textContent=await r.text();f.value='';n.value='';load()}
 async function loadLogs(){try{let r=await fetch('/api/logs');log.textContent=await r.text();
  log.scrollTop=log.scrollHeight}catch(e){}}
-function ota(){const file=fw.files&&fw.files.item(0);if(!file){ost.textContent=T('web.fw.pick');return}
- if(!confirm(F('web.fw.confirm',file.name)))return;
+function ota(){const file=fw.files&&fw.files.item(0);if(!file){ost.textContent='pick a .bin first';return}
+ if(!confirm('Flash '+file.name+' and reboot?'))return;
  let x=new XMLHttpRequest();x.open('POST','/api/ota');
- x.upload.onprogress=e=>{if(e.lengthComputable)ost.textContent=F('web.fw.pct',Math.round(100*e.loaded/e.total))};
+ x.upload.onprogress=e=>{if(e.lengthComputable)ost.textContent='uploading '+Math.round(100*e.loaded/e.total)+'% ...'};
  x.onload=()=>{ost.textContent=x.responseText};
- x.onerror=()=>{ost.textContent=T('web.fw.lost')};
+ x.onerror=()=>{ost.textContent='upload failed (connection lost)'};
  let fd=new FormData();fd.append('file',file);x.send(fd);
- ost.textContent=T('web.fw.uploading')}
+ ost.textContent='uploading...'}
+function saveNight(){
+ api('night','en='+(nd.checked?'1':'0')+'&s='+(ns.value||0)+'&e='+(ne.value||7)+'&b='+(nb.value||3)+'&red='+(nr.checked?'1':'0'));
+ nst.textContent='Night settings saved';
+}
+function saveLayout(){
+ api('layout','st='+csel.value+'&sec='+(wsb.checked?1:0)+'&pt='+(wpt.checked?1:0)+'&sp='+(wsp.checked?1:0)+'&aq='+(waq.checked?1:0)
+  +'&ct='+encodeURIComponent(ctm.value)+'&cd='+encodeURIComponent(cdt.value)+'&ctp='+encodeURIComponent(ctp.value)+'&ca='+encodeURIComponent(cac.value));
+ lyst.textContent='Layout saved';
+}
+function saveNotifCfg(){
+ api('notifcfg','txt='+(ntx.checked?1:0)+'&bar='+nbar.value);
+ ncst.textContent='Saved';
+}
+function saveFeeds(){
+ api('feeds','tw='+encodeURIComponent(ftw.value)+'&yt='+encodeURIComponent(fyt.value)+'&rss='+encodeURIComponent(frs.value));
+ fdst.textContent='Feeds saved';
+}
+async function sendNotif(){
+ if(!nid.value.trim()&&!ntxm.value.trim())return;
+ await api('notif','id='+encodeURIComponent(nid.value)+'&s='+encodeURIComponent(nid.value)+'&t='+encodeURIComponent(ntxm.value));
+ ntxm.value='';loadNotifs();
+}
+async function loadNotifs(){try{const j=await (await fetch('/api/notifs')).json();
+ nl.innerHTML=j.length?j.map(n=>`<li class=sp><span class=g><b>${esc(n.sender)}</b>: ${esc(n.text)}</span><button class=x onclick="api('notifclear','id='+encodeURIComponent('${esc(n.id)}'));loadNotifs()">&#10005;</button></li>`).join(''):'<li class=st>no active notifications</li>';
+}catch(e){}}
+let badgeBuf=null;
+function prevBadge(){
+ const file=bimg.files&&bimg.files.item(0);if(!file){badgeBuf=null;return}
+ const img=new Image();
+ img.onload=()=>{
+  const c=bcv.getContext('2d',{willReadFrequently:true});
+  c.fillStyle='#000';c.fillRect(0,0,24,24);c.drawImage(img,0,0,24,24);
+  const d=c.getImageData(0,0,24,24).data,u=new Uint16Array(576);
+  for(let i=0,p=0;i<576;i++,p+=4)u[i]=((d[p]&0xF8)<<8)|((d[p+1]&0xFC)<<3)|(d[p+2]>>3);
+  badgeBuf=u.buffer;URL.revokeObjectURL(img.src);
+ };
+ img.src=URL.createObjectURL(file);
+}
+async function saveBadge(){
+ if(!bid.value.trim()){bst.textContent='Enter a contact id';return}
+ const q='id='+encodeURIComponent(bid.value)+'&name='+encodeURIComponent(bnm.value)+'&col='+encodeURIComponent(bcol.value);
+ const r=await fetch('/api/badge?'+q,{method:'POST',body:badgeBuf||new ArrayBuffer(0)});
+ bst.textContent=r.ok?'Badge saved!':'Save failed';
+ bid.value='';bnm.value='';bimg.value='';badgeBuf=null;loadBadges();
+}
+async function loadBadges(){try{const j=await (await fetch('/api/badges')).json();
+ bl.innerHTML=j.length?j.map(b=>`<li class=sp><span class=g style="color:${esc(b.hex)}">&#9679; <b>${esc(b.name)}</b> (${esc(b.id)})${b.img?' &#128247;':''}</span><button class=x onclick="api('badgedel','id='+encodeURIComponent('${esc(b.id)}'));loadBadges()">&#128465;</button></li>`).join(''):'<li class=st>no contact badges yet</li>';
+}catch(e){}}
 async function loadCfg(){try{let r=await fetch('/api/config'),j=await r.json();
- ws.placeholder=j.ssid?F('web.wifi.ssidis',j.ssid):T('web.wifi.ssid');
- tc.placeholder=j.chat?F('web.tg.chatis',j.chat):T('web.tg.chat');
- tt.placeholder=j.token?F('web.tg.tokenis',j.token):T('web.tg.token');
- la.placeholder=T('web.loc.lat')+': '+j.lat;lo.placeholder=T('web.loc.lon')+': '+j.lon;
+ ws.placeholder=j.ssid?'SSID: '+j.ssid:'network name (SSID)';
+ tc.placeholder=j.chat?'chat id: '+j.chat:'allowed chat id';
+ tt.placeholder=j.token?'token: '+j.token:'bot token (from @BotFather)';
+ la.placeholder='latitude: '+j.lat;lo.placeholder='longitude: '+j.lon;
  if(j.bright!=null&&document.activeElement!==b){b.value=j.bright;bv.textContent=Math.round(j.bright*100/255)+'%'}
+ if(j.nightDim!=null&&document.activeElement!==nd)nd.checked=!!j.nightDim;
+ if(j.nightRed!=null&&document.activeElement!==nr)nr.checked=!!j.nightRed;
+ if(j.nightStart!=null&&document.activeElement!==ns)ns.value=j.nightStart;
+ if(j.nightEnd!=null&&document.activeElement!==ne)ne.value=j.nightEnd;
+ if(j.nightBright!=null&&document.activeElement!==nb)nb.value=j.nightBright;
+ if(j.clkStyle!=null&&document.activeElement!==csel)csel.value=j.clkStyle;
+ if(j.showSec!=null&&document.activeElement!==wsb)wsb.checked=!!j.showSec;
+ if(j.showPart!=null&&document.activeElement!==wpt)wpt.checked=!!j.showPart;
+ if(j.showSpk!=null&&document.activeElement!==wsp)wsp.checked=!!j.showSpk;
+ if(j.showAqi!=null&&document.activeElement!==waq)waq.checked=!!j.showAqi;
+ if(j.cTime&&document.activeElement!==ctm)ctm.value=j.cTime;
+ if(j.cDate&&document.activeElement!==cdt)cdt.value=j.cDate;
+ if(j.cTemp&&document.activeElement!==ctp)ctp.value=j.cTemp;
+ if(j.cAcc&&document.activeElement!==cac)cac.value=j.cAcc;
+ if(j.notifTxt!=null&&document.activeElement!==ntx)ntx.checked=!!j.notifTxt;
+ if(j.notifBar!=null&&document.activeElement!==nbar)nbar.value=j.notifBar;
+ if(j.twitch!=null&&document.activeElement!==ftw)ftw.value=j.twitch;
+ if(j.yt!=null&&document.activeElement!==fyt)fyt.value=j.yt;
+ if(j.rss!=null&&document.activeElement!==frs)frs.value=j.rss;
+ ncnt.textContent=j.notifCnt?'('+j.notifCnt+' active)':'';
  j.wifiTxt=wifiTxt(j);
- wst.textContent=F('web.wifi.status',j.wifiTxt);ORI=j.orient||0;showOri();showTU(j.tempF);showCK(j.h24);
- if(j.langs&&lng.options.length!=j.langs.length)
-  lng.innerHTML=j.langs.map(x=>`<option value="${esc(x.c)}">${esc(x.n)}</option>`).join('');
- lng.value=j.lang;tst.textContent='';fwv.textContent='v'+j.fw;
- mqe.checked=!!j.mqttEn;mqh.placeholder=j.mqttHost||T('web.mqtt.host');mqp.placeholder=j.mqttPort||1883;mqu.placeholder=j.mqttUser||T('web.mqtt.user');
+ wst.textContent='WiFi: '+j.wifiTxt;ORI=j.orient||0;showOri();showTU(j.tempF);showCK(j.h24);
+ tst.textContent='';fwv.textContent='v'+j.fw;
+ mqe.checked=!!j.mqttEn;mqh.placeholder=j.mqttHost||'broker host/IP';mqp.placeholder=j.mqttPort||1883;mqu.placeholder=j.mqttUser||'username (optional)';
  CFG=j;drawStrip(j);panBanner(j);
- tz.placeholder='UTC'+(j.tz>=0?'+':'')+(j.tz/3600)+'h';tzLoad(j)}catch(e){strip.textContent=T('web.strip.unreachable')}}
+ tz.placeholder='UTC'+(j.tz>=0?'+':'')+(j.tz/3600)+'h';tzLoad(j)}catch(e){strip.textContent='frame unreachable'}}
 const TZP=[['UTC','UTC0'],
  ['London, Dublin, Lisbon','GMT0BST,M3.5.0/1,M10.5.0'],
  ['Berlin, Paris, Rome, Vienna, Zurich','CET-1CEST,M3.5.0,M10.5.0/3'],
@@ -308,20 +425,20 @@ function tzShow(){tzc.style.display=tzr.value=='*'?'':'none';tz.style.display=tz
 function tzOff(s){const h=Math.floor(Math.abs(s)/3600),m=Math.round(Math.abs(s)%3600/60);
  return (s<0?'-':'+')+h+(m?':'+String(m).padStart(2,'0'):'')}
 function tzLoad(j){
- if(j.utcNow!=null)tzst.textContent=F('web.tz.now',tzOff(j.utcNow));
+ if(j.utcNow!=null)tzst.textContent='currently UTC'+tzOff(j.utcNow);
  if(TZI)return;TZI=true;
  tzr.innerHTML=TZP.map(p=>`<option value="${esc(p.at(1))}">${esc(p.at(0))}</option>`).join('')
-  +`<option value="">${esc(T('web.tz.fixed'))}</option><option value="*">${esc(T('web.tz.custom'))}</option>`;
+  +`<option value="">Fixed UTC offset (no summer time)</option><option value="*">Custom POSIX rule...</option>`;
  const r=j.tzRule||'';
  if(!r)tzr.value='';else if(TZP.some(p=>p.at(1)==r))tzr.value=r;else{tzr.value='*';tzc.value=r}
  tzShow()}
-function wifiTxt(j){return j.wifiSt=='up'?F('web.wifi.up',j.ip):j.wifiSt=='ap'?T('web.wifi.ap')
- :j.wifiSt=='down'?T('web.wifi.down'):j.wifi}
+function wifiTxt(j){return j.wifiSt=='up'?'connected, IP '+j.ip:j.wifiSt=='ap'?'hotspot mode — enter your WiFi above'
+ :j.wifiSt=='down'?'disconnected':j.wifi}
 function drawStrip(j){
- let what='<b>'+esc(T('web.mode.'+(j.mode|0)))+'</b>';
+ let what='<b>'+esc(MODES[j.mode|0]||'clock')+'</b>';
  strip.innerHTML=what+' &middot; '+esc(j.wifiTxt||j.wifi)+' &middot; '+j.heap+'KB'}
 async function loadEv(){try{let r=await fetch('/api/events'),j=await r.json();
- ev.innerHTML=j.length?j.map(e=>`<li>${e.date} [${e.type}] ${e.message} <button onclick="delEv('${e.date}')">&#128465;</button></li>`).join(''):'<li class=st>'+esc(T('web.ev.none'))+'</li>'}catch(e){}}
+ ev.innerHTML=j.length?j.map(e=>`<li>${e.date} [${e.type}] ${e.message} <button onclick="delEv('${e.date}')">&#128465;</button></li>`).join(''):'<li class=st>none yet</li>'}catch(e){}}
 async function addEv(){if(!ed.value)return;await fetch('/api/events',{method:'POST',
  headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'d='+encodeURIComponent(ed.value)+'&t='+et.value+'&m='+encodeURIComponent(em.value)});em.value='';loadEv()}
 async function delEv(d){await fetch('/api/eventdel',{method:'POST',
@@ -331,7 +448,7 @@ async function saveTz(){let b;
  if(tzr.value==''){const h=tz.value===''?(CFG.tz||0)/3600:parseFloat(tz.value);if(isNaN(h))return;b='s='+Math.round(h*3600)}
  else b='r='+encodeURIComponent(tzr.value=='*'?tzc.value.trim():tzr.value);
  const r=await fetch('/api/tz',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b});
- if(!r.ok){tzst.textContent=T('web.tz.bad');return}
+ if(!r.ok){tzst.textContent='not a valid POSIX time-zone rule';return}
  loadCfg();loadLogs()}
 async function saveManTime(){
  if(!md.value||!mt.value){mtst.textContent='Pick both date and time';return}
@@ -353,25 +470,25 @@ function panRead(){return {pins:PAN.names.map((_,i)=>parseInt(document.getElemen
 function panMark(){if(!PAN)return false;const c=panRead();let bad='';
  c.pins.forEach((p,i)=>{const b=!PAN.gpios.includes(p)||c.pins.indexOf(p)!=i;
   document.getElementById('pp'+i).style.outline=b?'2px solid #ff5078':'';if(b&&!bad)bad=PAN.names.at(i)});
- pst.textContent=bad?F('web.pan.bad',bad):'';return !bad}
-async function panTry(){if(!panMark()||!confirm(T('web.pan.confirm')))return;
+ pst.textContent=bad?bad+': this GPIO is not allowed or is used twice':'';return !bad}
+async function panTry(){if(!panMark()||!confirm('The frame reboots and tries this wiring. The panel shows red, green, blue and white bars - press Keep on this page if they look right. If you do not, the old wiring comes back after 10 minutes or a power cycle.'))return;
  const r=await fetch('/api/panel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(panRead())});
  const t=await r.text();if(!r.ok){pst.textContent=t;return}
- pst.textContent=T('web.pan.rebooting');setTimeout(()=>location.reload(),15000)}
+ pst.textContent='rebooting - this page reloads in a few seconds';setTimeout(()=>location.reload(),15000)}
 function panBanner(j){if(!j.panelTrial){panban.style.display='none';panban.dataset.on='';return}
  if(!panban.dataset.on){panban.dataset.on=1;
-  panban.innerHTML=`<div class=g>${esc(T('web.pan.trial'))} <b id=panleft></b></div>`
-   +`<button onclick=panKeep()>${esc(T('web.pan.keep'))}</button>`
-   +`<button class=x onclick=panRevert()>${esc(T('web.pan.revert'))}</button>`}
+  panban.innerHTML=`<div class=g>Testing new panel wiring - do you see red, green, blue and white bars? <b id=panleft></b></div>`
+   +`<button onclick=panKeep()>Keep</button>`
+   +`<button class=x onclick=panRevert()>Revert</button>`}
  const s=j.panelTrialLeft|0;
- panleft.textContent=F('web.pan.left',Math.floor(s/60)+':'+String(s%60).padStart(2,'0'));
+ panleft.textContent='(reverts in '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+')';
  panban.style.display='flex'}
 async function panKeep(){await fetch('/api/panelkeep',{method:'POST'});panban.dataset.on='';loadCfg();loadPanel()}
-async function panRevert(){if(!confirm(T('web.pan.revertq')))return;
+async function panRevert(){if(!confirm('Go back to the previous wiring? The frame reboots.'))return;
  await fetch('/api/panelrevert',{method:'POST'});
- panban.innerHTML='<div class=g>'+esc(T('web.pan.rebooting'))+'</div>';setTimeout(()=>location.reload(),15000)}
-async function boot(){await loadLang();await loadCfg();
- load();loadLogs();loadEv();loadNets();loadPanel()}
+ panban.innerHTML='<div class=g>rebooting - this page reloads in a few seconds</div>';setTimeout(()=>location.reload(),15000)}
+async function boot(){await loadCfg();
+ load();loadLogs();loadEv();loadNets();loadPanel();loadNotifs();loadBadges()}
 boot();
 setInterval(loadLogs,2000);
 setInterval(loadCfg,5000);
@@ -385,38 +502,49 @@ canvas{border:2px solid #333;border-radius:8px;width:192px;height:192px;image-re
 .note{font-size:12px;color:#9aa;margin-top:12px;line-height:1.4}
 </style></head><body>
 <h2>&#128250; DigiFrame YouTube / Tab Cast</h2>
-<button onclick="go()">&#9654; Pick YouTube Tab &amp; Cast</button>
+<button onclick="go()">&#9654; Pick Tab / Window &amp; Cast</button>
 <button onclick="halt()" style="background:#333">&#9209; Stop</button>
 <canvas id=cv width=64 height=64></canvas>
 <div id=st style="font-size:13px;color:#aab">Ready</div>
-<div class=note>Firefox tip: if capture is blocked on HTTP, open <b>about:config</b> once and set <b>media.getdisplaymedia.insecure.enabled</b> to <b>true</b>.</div>
+<div class=note>Use <b>Chrome</b> or <b>Edge</b> to pick an individual browser tab. <b>Firefox</b> only exposes Windows and Screens in its picker (pop YouTube into its own window to cast just that window).</div>
 <video id=vid autoplay playsinline style="display:none"></video>
 <script>
-let s=null,tm=null,busy=false;
-const ctx=cv.getContext('2d',{willReadFrequently:true});
+let s=null,tm=null,busy=false,fc=0,fpsAt=0;
+const ctx=cv.getContext('2d',{willReadFrequently:true}),b=new Uint16Array(4096);
 async function go(){
  try{
-  s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:20},audio:false});
+  s=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:{ideal:30,max:60}},audio:false});
   vid.srcObject=s;
   const tracks=s.getVideoTracks();
   if(tracks&&tracks.length)tracks.at(0).onended=halt;
-  st.textContent='Casting live...';tm=setInterval(tick,50);
+  fc=0;fpsAt=performance.now();
+  st.textContent='Casting live...';
+  if(tm)clearTimeout(tm);
+  tick();
  }catch(e){st.textContent='Error: '+e.message}
 }
 function halt(){
- clearInterval(tm);tm=null;
+ if(tm){clearTimeout(tm);tm=null}
  if(s){s.getTracks().forEach(t=>t.stop());s=null}
  fetch('/api/stop',{method:'POST'}).catch(()=>{});st.textContent='Stopped';
 }
 async function tick(){
- if(busy||!vid.videoWidth)return;busy=true;
- try{
-  ctx.drawImage(vid,0,0,64,64);
-  const d=ctx.getImageData(0,0,64,64).data,b=new Uint16Array(4096);
-  for(let i=0,p=0;i<4096;i++,p+=4)b[i]=((d[p]&0xF8)<<8)|((d[p+1]&0xFC)<<3)|(d[p+2]>>3);
-  await fetch('/api/cast',{method:'POST',body:b.buffer});
- }catch(e){}
- busy=false;
+ if(!s)return;
+ const t0=performance.now();
+ if(!busy&&vid.videoWidth){
+  busy=true;
+  try{
+   ctx.drawImage(vid,0,0,64,64);
+   const d=ctx.getImageData(0,0,64,64).data;
+   for(let i=0,p=0;i<4096;i++,p+=4)b[i]=((d[p]&0xF8)<<8)|((d[p+1]&0xFC)<<3)|(d[p+2]>>3);
+   await fetch('/api/cast',{method:'POST',body:b.buffer});
+   fc++;
+   const now=performance.now();
+   if(now-fpsAt>=1000){st.textContent='Casting live · '+Math.round(fc*1000/(now-fpsAt))+' fps';fc=0;fpsAt=now}
+  }catch(e){}
+  busy=false;
+ }
+ if(s)tm=setTimeout(tick,Math.max(1,20-(performance.now()-t0)));
 }
 </script></body></html>)HTML";
 String uploadErr = "";
@@ -504,7 +632,7 @@ void handleOtaUpload() {
     if (!otaBegun) return;
     otaBegun = false;
     if (Update.end(true)) {
-      otaScreen(tr("panel.done"));
+      otaScreen("done!");
       logLine("OTA OK (" + String(up.totalSize / 1024) + " KB) - rebooting");
     } else otaFail(Update.errorString());
   } else if (up.status == UPLOAD_FILE_ABORTED) {
@@ -514,10 +642,22 @@ void handleOtaUpload() {
 void setupWeb() {
   web.on("/", HTTP_GET, []() { web.send_P(200, "text/html", DASH_HTML); });
   web.on("/cast", HTTP_GET, []() { web.send_P(200, "text/html", CAST_HTML); });
+  web.on("/api/caststart", HTTP_POST, []() {
+    startCast();
+    stopBle();
+    httpsStart();
+    if (!httpsRunning()) {
+      setupBle();
+      ctlStop();
+      web.send(500, "text/plain", "HTTPS start failed");
+      return;
+    }
+    web.send(200, "text/plain", "ok");
+  });
   web.on("/api/cast", HTTP_POST, []() {
     String raw = web.arg("plain");
     if (raw.length() >= PANEL_W * PANEL_H * 2) {
-      castSetFrame565((const uint8_t *)raw.c_str(), raw.length());
+      castSetFrame565((const uint8_t *)raw.c_str(), raw.length(), false);
       web.send(200, "text/plain", "ok");
     } else {
       web.send(400, "text/plain", "need 8192 bytes RGB565");
@@ -626,13 +766,52 @@ void setupWeb() {
     if (v != "12" && v != "24") { web.send(400, "text/plain", "use v=12 or v=24"); return; }
     ctlSet24h(v == "24"); web.send(200, "text/plain", "ok");
   });
-  web.on("/api/lang", HTTP_POST, []() {
-    if (!ctlSetLang(langIndex(web.arg("v")))) { web.send(400, "text/plain", "use v=" + langCodeList()); return; }
+  web.on("/api/night", HTTP_POST, []() {
+    ctlSetNight(web.arg("en") == "1", web.arg("s").toInt(), web.arg("e").toInt(),
+                web.arg("b").toInt(), web.arg("red") == "1");
     web.send(200, "text/plain", "ok");
   });
-  web.on("/api/i18n", HTTP_GET, []() { web.send(200, "application/json; charset=utf-8", ctlI18nJson()); });
+  web.on("/api/layout", HTTP_POST, []() {
+    ctlSetLayout(web.arg("st").toInt(), web.arg("sec") == "1", web.arg("pt") == "1",
+                 web.arg("sp") == "1", web.arg("aq") == "1",
+                 web.arg("ct"), web.arg("cd"), web.arg("ctp"), web.arg("ca"));
+    web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/feeds", HTTP_POST, []() {
+    ctlSetFeeds(cfgNightRed, web.arg("tw"), web.arg("yt"), web.arg("rss"));
+    web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/notifcfg", HTTP_POST, []() {
+    ctlSetNotifCfg(web.arg("txt") == "1", web.arg("bar").toInt());
+    web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/notifs", HTTP_GET, []() { web.send(200, "application/json", notifListJson()); });
+  web.on("/api/notif", HTTP_POST, []() {
+    notifPush(web.arg("id"), web.arg("s"), web.arg("t"));
+    web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/notifclear", HTTP_POST, []() {
+    notifClear(web.arg("id"));
+    web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/badges", HTTP_GET, []() { web.send(200, "application/json", notifBadgesJson()); });
+  web.on("/api/badge", HTTP_POST, []() {
+    String raw = web.arg("plain");
+    const uint8_t *ptr = (raw.length() == BADGE_BYTES) ? (const uint8_t *)raw.c_str() : nullptr;
+    bool ok = notifSaveBadge(web.arg("id"), web.arg("name"), web.arg("col"), ptr, raw.length());
+    web.send(ok ? 200 : 400, "text/plain", ok ? "ok" : "bad badge");
+  });
+  web.on("/api/badgedel", HTTP_POST, []() {
+    bool ok = notifDelBadge(web.arg("id"));
+    web.send(ok ? 200 : 404, "text/plain", ok ? "ok" : "not found");
+  });
   web.on("/api/loc", HTTP_POST, []() {
-    if (!ctlSetLoc(web.arg("la"), web.arg("lo"))) { web.send(400, "text/plain", "bad lat/lon"); return; }
+    if (!ctlSetLoc(web.arg("la"), web.arg("lo"), false)) { web.send(400, "text/plain", "bad lat/lon"); return; }
+    web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/autoloc", HTTP_POST, []() {
+    cfgAutoLoc = true;
+    autoLocNow = true;
     web.send(200, "text/plain", "ok");
   });
   web.on("/api/tz", HTTP_POST, []() {

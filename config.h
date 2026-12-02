@@ -8,7 +8,7 @@
 // Create a bot with @BotFather on Telegram, paste the token here.
 #define BOT_TOKEN "YOUR_BOT_TOKEN"
 // Send /start to your bot, then visit
-// https://telegram.org<TOKEN>/getUpdates to find your chat id.
+// https://api.telegram.org/bot<TOKEN>/getUpdates to find your chat id.
 // Only THIS chat id can control the frame (security!).
 #define ALLOWED_CHAT_ID "YOUR_CHAT_ID"
 
@@ -80,21 +80,6 @@
 #define GIF_MIN_FRAME_MS 20  // floor for a GIF's own frame delay
 #define SERIAL_TX_TIMEOUT_MS 10  // applied after setup()
 
-/* ---- live scores from the ESPN public API (espn_api.h) ---- */
-#define ESPN_ENABLE        1
-#define ESPN_LIVE_MS       15000UL      // live tick while a followed match is on
-#define ESPN_DISCOVER_MS   600000UL     // 10 min: look for the next fixture
-#define ESPN_PREGAME_MS    60000UL      // 1 min once kickoff is close
-#define ESPN_CATALOGUE_H   168          // hours between team-catalogue refreshes
-#define ESPN_MIN_GAP_MS    1200UL       // hard floor between any two requests
-#define ESPN_HTTP_TIMEOUT  8000         // per-request timeout
-#define ESPN_BALLS_MS      60000UL      // 1 min: refresh the last-six-balls strip
-#define ESPN_SCAN_MS       300000UL     // 5 min: re-scan a league for a live match
-#define ESPN_SCAN_MAX      8            // events inspected per scan, newest first
-#define ESPN_IDENT_MAX     48
-#define NUM_SPORTS_MAX     8            // compile-time bound on SPORTS
-#define ESPN_USER_AGENT    "ESP32HTTPClient"
-
 /* ---- development endpoints ---- */
 #define DEV_ENDPOINTS 1
 
@@ -125,8 +110,7 @@
 #define PANEL_ORIENT 0
 #define TEMP_FAHRENHEIT 0
 #define CLOCK_24H 0
-#define DEFAULT_LANG 0
 
 #define PANEL_COLOR_DEPTH 8
 #define PANEL_I2S_HZ       HUB75_I2S_CFG::HZ_16M
-#define PANEL_MIN_REFRESH  100   // Hz floor the library must reach
+#define PANEL_MIN_REFRESH  180   // Hz floor (~216 Hz actual, eliminates rolling scan flicker)
