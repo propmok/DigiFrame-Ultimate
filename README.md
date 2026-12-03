@@ -99,6 +99,7 @@ Digiframe-Ultimate/
 ├── gif_player.h / capture.h # PSRAM AnimatedGIF player & framebuffer capture
 ├── updater.h / wifi_manager.h / mqtt_ha.h / telegram.h
 ├── pio_espidf/              # PlatformIO Arduino + ESP-IDF build project
+├── FLASHING.md              # Arduino Nano ESP32, PlatformIO & OTA flashing guide
 ├── DigiFramePC/             # Windows system tray app (digiframe_tray.py, pc_studio.py, DigiFrameTray.exe)
 ├── DigiFrameApp/            # Android Gradle project (app = Phone companion, tv = Android/Fire TV cast)
 ├── assets/                  # Project artwork and README media
@@ -110,6 +111,7 @@ Digiframe-Ultimate/
 ## Building & Setup
 
 ### Firmware (Arduino IDE 2)
+See **[FLASHING.md](FLASHING.md)** for full instructions (Arduino IDE 2, `arduino-cli`, PlatformIO `pio_espidf/`, Wi-Fi OTA updates, and first-boot setup). Quick summary:
 1. Install the **ESP32 (`esp32:esp32`)** / **Arduino ESP32** board package and select **Board:** `Arduino Nano ESP32` (`nano_nora`).
 2. Required Arduino IDE **Tools** settings:
    - **Pin Numbering:** `By GPIO number (legacy)` *(critical for the HUB75 pinout in `config.h`)*
