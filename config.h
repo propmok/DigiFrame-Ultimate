@@ -59,7 +59,7 @@
    a tagged build always reports its own tag and this checked-in value is only
    what a local build calls itself. Keep it plain "major.minor.patch". */
 #define FW_VERSION           "1.2.0"
-#define UPDATE_REPO          "manoharc07/DigiFrame"
+#define UPDATE_REPO          "propmok/Digiframe-Ultimate"
 #define UPDATE_ASSET_SUFFIX  "-update.bin"
 #define UPDATE_CHUNK         4096               // download -> Update.write block
 
