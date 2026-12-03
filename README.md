@@ -12,9 +12,8 @@ Includes **custom ESP32-S3 firmware**, a standalone **Windows System Tray Compan
 
 ## Attribution
 
-This project is forked from and inspired by **[manoharc07/DigiFrame](https://github.com/manoharc07/DigiFrame)** by **[@manoharc07](https://github.com/manoharc07)**.
-
-Upstream `manoharc07/DigiFrame` provided the foundational 64×64 HUB75 smart-clock firmware architecture—including NTP clock rendering, animated weather icons and living weather scenes, GIF playback with random cameos, special-day celebrations, web dashboard, Telegram bot integration, Web Bluetooth provisioning, and Home Assistant MQTT discovery.
+- **Upstream Author:** This project is forked from and inspired by **[manoharc07/DigiFrame](https://github.com/manoharc07/DigiFrame)** by **[@manoharc07](https://github.com/manoharc07)**, who created the foundational 64×64 HUB75 smart-clock firmware architecture—including NTP clock rendering, animated weather icons and living weather scenes, GIF playback with random cameos, special-day celebrations, web dashboard, Telegram bot integration, Web Bluetooth provisioning, and Home Assistant MQTT discovery.
+- **AI Development & Co-Engineering:** Built and expanded alongside **Antigravity (Google DeepMind agentic AI coding assistant)**, which assisted with the Arduino Nano ESP32 hardware/FFat/PSRAM port, self-signed HTTPS & UDP streaming protocols, Windows system-tray companion (`DigiFramePC`), native Android Phone & TV companion apps (`DigiFrameApp`), custom icon artwork, and the printable user guide booklet.
 
 ---
 
