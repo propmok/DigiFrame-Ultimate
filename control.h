@@ -5,7 +5,8 @@ void startCast();
 void startCard(const String &title, const String &sub, const String &icon, const String &hexCol, uint32_t sec);
 void startArcade(int game);
 void startAmbient(int style, bool showClock);
-void notifPush(const String &rawId, const String &rawSender, const String &rawText);
+void notifPush(const String &rawId, const String &rawSender, const String &rawText,
+               bool barOnly = false, int explicitCount = -1);
 void notifClear(const String &rawId);
 void triggerTwitchAlert(const String &user, const String &title, const String &gifHint);
 extern bool alertGifActive;
@@ -83,6 +84,8 @@ void ctlSendMsg(const String &txt, bool pinned) {
 
 void ctlStop() {
   alertGifActive = false;
+  cardReturnCast = false;
+  cardNotifCount = 0;
   if (mode == MODE_PANELTEST) panelRevert("stopped");
   closeGif();
   nightBrightnessOverride = false;
@@ -133,9 +136,11 @@ void ctlSetLayout(int style, bool sec, bool part, bool spark, bool aqi,
   saveConfig();
 }
 
-void ctlSetNotifCfg(bool showText, int barPos) {
+void ctlSetNotifCfg(bool showText, int barPos, int castMode = -1) {
   cfgNotifShowText = showText;
   cfgNotifBar      = (uint8_t)constrain(barPos, 0, 2);
+  if (castMode >= 0) cfgCastNotif = (uint8_t)constrain(castMode, 0, 2);
+  if (mode == MODE_CAST) castDirty = true;
   saveConfig();
 }
 void ctlSetNight(bool dimEn, int startHr, int endHr, int nightBri, bool nightRed) {
@@ -400,6 +405,7 @@ String ctlStatusJson() {
   d["cAcc"]           = cfgAccHex;
   d["notifTxt"]       = cfgNotifShowText;
   d["notifBar"]       = cfgNotifBar;
+  d["castNotif"]      = cfgCastNotif;
   d["notifCnt"]       = notifActiveCount();
   d["twitch"]         = cfgTwitchUsers;
   d["yt"]             = cfgYtChannels;
@@ -518,6 +524,7 @@ void processTgQueue() {
       break;
     }
     case TGC_NOTIF_CLEAR: notifClear(r.strArg); break;
+    case TGC_CAST_NOTIF:  ctlSetNotifCfg(cfgNotifShowText, cfgNotifBar, r.intArg); break;
     case TGC_REBOOT:     delay(250); ESP.restart(); break;
     default: break;
   }

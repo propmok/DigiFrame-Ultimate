@@ -25,6 +25,7 @@ struct ActiveNotif {
   char     text[96] = "";
   uint16_t color565 = 0x07FF;
   int8_t   badgeIdx = -1;
+  uint16_t count = 1;
   uint32_t atMs = 0;
 };
 
@@ -214,18 +215,34 @@ String notifBadgesJson() {
   return out;
 }
 
-void notifPush(const String &rawId, const String &rawSender, const String &rawText) {
+void notifClear(const String &rawId = "") {
+  if (!activeNotifs) return;
+  String id = sanitizeBadgeId(rawId);
+  for (int i = 0; i < MAX_ACTIVE_NOTIFS; i++) {
+    if (!activeNotifs[i].active) continue;
+    if (!id.length() || id.equals(activeNotifs[i].id)) activeNotifs[i].active = false;
+  }
+  if (mode == MODE_CAST) castDirty = true;
+}
+
+void notifPush(const String &rawId, const String &rawSender, const String &rawText,
+               bool barOnly, int explicitCount) {
+  if (explicitCount == 0) { notifClear(rawId); return; }
+
   String id = sanitizeBadgeId(rawId);
   int bIdx = findBadgeIdx(id.c_str());
   String sender = rawSender.length() ? rawSender : ((bIdx >= 0) ? String(badges[bIdx].name) : (id.length() ? id : String("ALERT")));
   String hexCol = (bIdx >= 0) ? String(badges[bIdx].hex) : String("#64dcff");
   uint16_t col565 = (bIdx >= 0) ? badges[bIdx].color565 : 0x07FF;
-  String shownText = (cfgNotifShowText && rawText.length()) ? rawText : String("NEW MESSAGE");
 
+  uint16_t nCount = (explicitCount > 0) ? (uint16_t)min(explicitCount, 999) : 1;
   if (activeNotifs) {
     int slot = -1;
+    bool existing = false;
     for (int i = 0; i < MAX_ACTIVE_NOTIFS; i++) {
-      if (activeNotifs[i].active && id.length() && id.equals(activeNotifs[i].id)) { slot = i; break; }
+      if (activeNotifs[i].active && id.length() && id.equals(activeNotifs[i].id)) {
+        slot = i; existing = true; break;
+      }
     }
     if (slot < 0) {
       for (int i = 0; i < MAX_ACTIVE_NOTIFS; i++) {
@@ -237,6 +254,10 @@ void notifPush(const String &rawId, const String &rawSender, const String &rawTe
       slot = MAX_ACTIVE_NOTIFS - 1;
     }
     ActiveNotif &n = activeNotifs[slot];
+    if (explicitCount > 0) n.count = (uint16_t)min(explicitCount, 999);
+    else if (existing && n.active) n.count = (uint16_t)min((int)n.count + 1, 999);
+    else n.count = 1;
+    nCount = n.count;
     n.active   = true;
     strlcpy(n.id, id.c_str(), sizeof(n.id));
     strlcpy(n.sender, sender.c_str(), sizeof(n.sender));
@@ -246,18 +267,23 @@ void notifPush(const String &rawId, const String &rawSender, const String &rawTe
     n.atMs     = millis();
   }
 
+  if (barOnly) {
+    if (mode == MODE_CAST) castDirty = true;
+    return;
+  }
+  if (mode == MODE_CAST) {
+    if (cfgCastNotif == 0) return;
+    if (cfgCastNotif == 1) { castDirty = true; return; }
+  }
+  String shownText = (cfgNotifShowText && rawText.length())
+      ? rawText
+      : (String(nCount) + (nCount == 1 ? " NEW ALERT" : " NEW ALERTS"));
+  bool resumeCast = (mode == MODE_CAST) || (mode == MODE_CARD && cardReturnCast);
   alertGifActive = false;
   cardBadgeImg = (bIdx >= 0) ? badges[bIdx].img24 : nullptr;
   startCard(sender, shownText, "bell", hexCol, 12);
-}
-
-void notifClear(const String &rawId = "") {
-  if (!activeNotifs) return;
-  String id = sanitizeBadgeId(rawId);
-  for (int i = 0; i < MAX_ACTIVE_NOTIFS; i++) {
-    if (!activeNotifs[i].active) continue;
-    if (!id.length() || id.equals(activeNotifs[i].id)) activeNotifs[i].active = false;
-  }
+  cardNotifCount = nCount;
+  if (resumeCast && cfgCastNotif == 2) cardReturnCast = true;
 }
 
 int notifActiveCount() {
@@ -276,6 +302,7 @@ String notifListJson() {
       JsonObject o = arr.add<JsonObject>();
       o["id"]     = activeNotifs[i].id;
       o["sender"] = activeNotifs[i].sender;
+      o["cnt"]    = activeNotifs[i].count ? activeNotifs[i].count : 1;
       o["text"]   = cfgNotifShowText ? activeNotifs[i].text : "NEW MESSAGE";
     }
   }
@@ -288,10 +315,20 @@ void drawClockNotifBar(int y) {
   int cnt = notifActiveCount();
   if (cnt <= 0) return;
 
-  dma->fillRect(0, y, PANEL_W, 9, RGB565(12, 14, 24));
-  int x = 2;
-  for (int i = 0; i < MAX_ACTIVE_NOTIFS && x <= PANEL_W - 10; i++) {
+  uint16_t barBg = RGB565(12, 14, 24);
+  dma->fillRect(0, y, PANEL_W, 9, barBg);
+  int x = 1;
+  for (int i = 0; i < MAX_ACTIVE_NOTIFS; i++) {
     if (!activeNotifs[i].active) continue;
+    uint16_t nCnt = activeNotifs[i].count ? activeNotifs[i].count : 1;
+    char cbuf[4];
+    if (nCnt > 9) strcpy(cbuf, "9+");
+    else snprintf(cbuf, sizeof(cbuf), "%u", (unsigned)nCnt);
+    int clen = (int)strlen(cbuf);
+    int textPx = (clen == 1) ? 5 : 11;
+    int itemW = 8 + 1 + textPx + 1;
+    if (x + itemW - 1 > PANEL_W) break;
+
     int8_t bIdx = activeNotifs[i].badgeIdx;
     if (bIdx >= 0 && bIdx < MAX_BADGES && badges && badges[bIdx].used && badges[bIdx].img8) {
       const uint16_t *p = badges[bIdx].img8;
@@ -306,7 +343,10 @@ void drawClockNotifBar(int y) {
       if (ch < '0') ch = '!';
       dma->drawChar(x + 2, y + 1, ch, 0x0000, activeNotifs[i].color565, 1);
     }
-    x += 10;
+    for (int k = 0; k < clen; k++) {
+      dma->drawChar(x + 9 + k * 6, y + 1, (unsigned char)cbuf[k], 0xFFFF, barBg, 1);
+    }
+    x += itemW;
   }
 }
 

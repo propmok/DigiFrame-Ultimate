@@ -1,0 +1,7 @@
+-mlongcalls
+-fno-builtin-memcpy
+-fno-builtin-memset
+-fno-builtin-bzero
+-mdisable-hardware-atomics
+"-specs=C:/Users/A/Documents/Arduino/DigiFrame/pio_espidf/.pio/build/arduino_nano_esp32/specs/picolibc.specs"
+-D__PICOLIBC_ERRNO_FUNCTION=__errno

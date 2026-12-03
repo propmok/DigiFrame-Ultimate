@@ -88,9 +88,13 @@ void setup() {
   pinMode(LED_GREEN, OUTPUT); digitalWrite(LED_GREEN, HIGH);
   pinMode(LED_BLUE, OUTPUT);  digitalWrite(LED_BLUE, HIGH);
 #elif defined(RGB_BUILTIN)
+  int rgbGpio = RGB_BUILTIN;
+#ifdef SOC_GPIO_PIN_COUNT
+  if (rgbGpio >= SOC_GPIO_PIN_COUNT) rgbGpio -= SOC_GPIO_PIN_COUNT;
+#endif
   bool rgbShared = false;
   for (int i = 0; i < 14; i++) {
-    if (*(pp + i) == RGB_BUILTIN) rgbShared = true;
+    if (*(pp + i) == RGB_BUILTIN || *(pp + i) == rgbGpio) rgbShared = true;
   }
   if (!rgbShared) rgbLedWrite(RGB_BUILTIN, 0, 0, 0);
 #endif
@@ -118,8 +122,8 @@ void setup() {
   setupWeb();
   mqttInit();
 
-  xTaskCreatePinnedToCore(tgTask,      "tg",      4096, NULL, 1, &tgTaskHandle,      0);
-  xTaskCreatePinnedToCore(weatherTask, "weather", 6144, NULL, 1, &weatherTaskHandle, 0);
+  xTaskCreatePinnedToCore(tgTask,      "tg",      8192, NULL, 1, &tgTaskHandle,      0);
+  xTaskCreatePinnedToCore(weatherTask, "weather", 8192, NULL, 1, &weatherTaskHandle, 0);
 
   Serial.setTimeout(SERIAL_TX_TIMEOUT_MS);
   logLine(cfgDeviceName + " " FW_VERSION " ready");
@@ -144,10 +148,12 @@ void loop() {
     closeGif();
     mode = MODE_CAST;
   }
-  if (httpsRunning() && mode != MODE_CAST) {
+  if (httpsRunning() && mode != MODE_CAST && !(mode == MODE_CARD && cardReturnCast)) {
     httpsStop();
+#ifndef CONCURRENT_BLE_HTTPS
     setupBle();
-  } else if (mode == MODE_CAST && (int32_t)(millis() - castLastAt) > 600000L) {
+#endif
+  } else if ((mode == MODE_CAST || (mode == MODE_CARD && cardReturnCast)) && (int32_t)(millis() - castLastAt) > 600000L) {
     ctlStop();
   }
 

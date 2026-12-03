@@ -70,6 +70,7 @@ bool castAlloc() {
 void startCast() {
   if (!castAlloc()) return;
   closeGif();
+  cardReturnCast = false;
   memset(castBuf, 0, PANEL_W * PANEL_H * 2);
   castLastAt = millis();
   castDirty = true;
@@ -89,7 +90,7 @@ void castSetFrameHex(const String &hex) {
   }
   castLastAt = millis();
   castDirty = true;
-  mode = MODE_CAST;
+  if (!(mode == MODE_CARD && cardReturnCast)) mode = MODE_CAST;
 }
 
 void castSetFrame565(const uint8_t *data, size_t len, bool fromBgTask = false) {
@@ -99,6 +100,7 @@ void castSetFrame565(const uint8_t *data, size_t len, bool fromBgTask = false) {
   portEXIT_CRITICAL(&castMux);
   castLastAt = millis();
   castDirty = true;
+  if (mode == MODE_CARD && cardReturnCast) return;
   if (fromBgTask) {
     if (mode != MODE_CAST) castPending = true;
   } else {
@@ -113,7 +115,7 @@ void castDrawPixel(int x, int y, uint8_t r, uint8_t g, uint8_t b) {
     castBuf[y * PANEL_W + x] = dma->color565(r, g, b);
     castLastAt = millis();
     castDirty = true;
-    mode = MODE_CAST;
+    if (!(mode == MODE_CARD && cardReturnCast)) mode = MODE_CAST;
   }
 }
 
@@ -128,6 +130,9 @@ void runCast() {
     }
   }
   portEXIT_CRITICAL(&castMux);
+  if (cfgCastNotif == 1 && notifActiveCount() > 0) {
+    drawClockNotifBar(cfgNotifBar == 2 ? (PANEL_H - 9) : 0);
+  }
   dma->flipDMABuffer();
 }
 // --- BOX 3 OF 8 ---
@@ -137,6 +142,8 @@ void startCard(const String &title, const String &sub, const String &icon,
                const String &hexBg, const String &hexText,
                bool border, uint8_t frameStyle) {
   closeGif();
+  cardReturnCast = false;
+  cardNotifCount = 0;
   cardTitle      = utf8ToUpper(title.length() ? title : "INFO");
   cardSub        = utf8ToUpper(sub);
   cardIcon       = icon.length() ? icon : "star";
@@ -187,7 +194,18 @@ static void drawCardBadge(int cx, int cy, uint16_t col, uint32_t f) {
 }
 
 void runCard() {
-  if (millis() >= cardEndsAt) { mode = MODE_CLOCK; applyNightBrightness(); return; }
+  if (millis() >= cardEndsAt) {
+    if (cardReturnCast) {
+      cardReturnCast = false;
+      castLastAt = millis();
+      castDirty = true;
+      mode = MODE_CAST;
+    } else {
+      mode = MODE_CLOCK;
+    }
+    applyNightBrightness();
+    return;
+  }
   if (!frameDue) return;
   dma->fillScreen(cardBg);
   if (cardBorder && cardFrameStyle > 0) {
@@ -206,21 +224,45 @@ void runCard() {
     }
   }
   int textBaseY = 30;
-  if (cardBadgeImg) {
-    const int bx = (PANEL_W - 24) / 2;
-    const int by = 4;
-    dma->drawRect(bx - 1, by - 1, 26, 26, cardColor);
-    for (int py = 0; py < 24; py++) {
-      for (int px = 0; px < 24; px++) {
-        dma->drawPixel(bx + px, by + py, cardBadgeImg[py * 24 + px]);
+  if (cardNotifCount > 0) {
+    if (cardBadgeImg) {
+      const int bx = 3, by = 5;
+      dma->drawRect(bx - 1, by - 1, 26, 26, cardColor);
+      for (int py = 0; py < 24; py++) {
+        for (int px = 0; px < 24; px++) {
+          dma->drawPixel(bx + px, by + py, cardBadgeImg[py * 24 + px]);
+        }
       }
+    } else {
+      drawCardBadge(15, 16, cardColor, frameNo);
     }
-    textBaseY = 32;
+    String hdr = cardTitle;
+    while (hdr.length() > 1 && textWidth(hdr, 1) > 30) hdr.remove(hdr.length() - 1);
+    drawText(31, 7, hdr, 1, cardTextCol);
+    char nbuf[10];
+    if (cardNotifCount > 99) strcpy(nbuf, "99+");
+    else snprintf(nbuf, sizeof(nbuf), "%u NEW", (unsigned)cardNotifCount);
+    int nw = min(31, textWidth(nbuf, 1) + 3);
+    dma->fillRoundRect(31, 18, nw, 10, 2, cardColor);
+    drawText(33, 20, nbuf, 1, 0x0000);
+    textBaseY = 24;
   } else {
-    drawCardBadge(32, 15, cardColor, frameNo);
+    if (cardBadgeImg) {
+      const int bx = (PANEL_W - 24) / 2;
+      const int by = 4;
+      dma->drawRect(bx - 1, by - 1, 26, 26, cardColor);
+      for (int py = 0; py < 24; py++) {
+        for (int px = 0; px < 24; px++) {
+          dma->drawPixel(bx + px, by + py, cardBadgeImg[py * 24 + px]);
+        }
+      }
+      textBaseY = 32;
+    } else {
+      drawCardBadge(32, 15, cardColor, frameNo);
+    }
+    int titleW = textWidth(cardTitle, 1);
+    drawText(max(2, (PANEL_W - titleW) / 2), textBaseY, cardTitle, 1, cardTextCol);
   }
-  int titleW = textWidth(cardTitle, 1);
-  drawText(max(2, (PANEL_W - titleW) / 2), textBaseY, cardTitle, 1, cardTextCol);
   if (cardSub.length()) {
     int tw = textWidth(cardSub, 1);
     int subY = textBaseY + 14;

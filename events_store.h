@@ -129,6 +129,7 @@ void saveConfig() {
   d["cAcc"]      = cfgAccHex;
   d["notifTxt"]  = cfgNotifShowText;
   d["notifBar"]  = cfgNotifBar;
+  d["castNotif"] = cfgCastNotif;
   d["twitch"]    = cfgTwitchUsers;
   d["yt"]        = cfgYtChannels;
   d["rss"]       = cfgRssUrl;
@@ -187,6 +188,7 @@ void loadConfig() {
     if (d["cAcc"].is<const char*>())     strlcpy(cfgAccHex,  d["cAcc"],  sizeof(cfgAccHex));
     if (d["notifTxt"].is<bool>())        cfgNotifShowText = d["notifTxt"].as<bool>();
     if (d["notifBar"].is<int>())         cfgNotifBar      = (uint8_t)constrain(d["notifBar"].as<int>(), 0, 2);
+    if (d["castNotif"].is<int>())        cfgCastNotif     = (uint8_t)constrain(d["castNotif"].as<int>(), 0, 2);
     if (d["twitch"].is<const char*>())   cfgTwitchUsers = d["twitch"].as<String>();
     if (d["yt"].is<const char*>())       cfgYtChannels  = d["yt"].as<String>();
     if (d["rss"].is<const char*>())      cfgRssUrl      = d["rss"].as<String>();

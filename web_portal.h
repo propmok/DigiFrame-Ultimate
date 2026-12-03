@@ -63,12 +63,13 @@ button.tu{min-width:48px;margin-left:6px}button.tu.off{background:#23233a;color:
 <div class=row><input id=nid placeholder="contact id (e.g. alex)" style="width:42%">
 <input id=ntxm placeholder="message" style="width:52%"></div>
 <div class=row><button onclick="sendNotif()">Send Alert</button>
+<label><input type=checkbox id=nbaro> Mini bar only</label>
 <button class=x onclick="api('notifclear')">Clear All</button></div></fieldset>
 </div>
 <div class=pane id=p2>
 <fieldset><legend>&#128250; Live Tab / YouTube Cast</legend>
 <button onclick="openCast()" style="width:100%;font-weight:600">&#128250; Open YouTube / Tab Caster (HTTPS)</button>
-<div class=st>Starts temporary HTTPS mode (pauses BLE while casting) so browser tab/screen capture works cleanly</div></fieldset>
+<div class=st>Starts HTTPS Cast on port 443 alongside Wi-Fi and BLE for browser tab/screen capture</div></fieldset>
 <fieldset><legend>&#10024; Ambient Animations</legend>
 <div class=row><label><input type=checkbox id=aclk checked> Show clock overlay</label></div>
 <div class=grid2>
@@ -199,6 +200,7 @@ boots or loses its connection &mdash; tap a name to update its password</div></f
 <fieldset><legend>Notifications</legend>
 <div class=row><label><input type=checkbox id=ntx checked> Show message text (uncheck for private &ldquo;NEW MESSAGE&rdquo;)</label></div>
 <div class=row><label>Clock bar <select id=nbar><option value=0>Off</option><option value=1>Top</option><option value=2>Bottom</option></select></label>
+<label>While casting <select id=ncast><option value=1>Mini bar</option><option value=2>Card &amp; resume</option><option value=0>Off</option></select></label>
 <button onclick="saveNotifCfg()">Save</button> <span class=st id=ncst></span></div></fieldset>
 <fieldset><legend>Feeds (Twitch / YouTube / RSS)</legend>
 <input id=ftw placeholder="Twitch: user or user:gifname.gif (comma-sep)" style="width:94%"><br>
@@ -346,7 +348,7 @@ function saveLayout(){
  lyst.textContent='Layout saved';
 }
 function saveNotifCfg(){
- api('notifcfg','txt='+(ntx.checked?1:0)+'&bar='+nbar.value);
+ api('notifcfg','txt='+(ntx.checked?1:0)+'&bar='+nbar.value+'&cast='+ncast.value);
  ncst.textContent='Saved';
 }
 function saveFeeds(){
@@ -355,11 +357,11 @@ function saveFeeds(){
 }
 async function sendNotif(){
  if(!nid.value.trim()&&!ntxm.value.trim())return;
- await api('notif','id='+encodeURIComponent(nid.value)+'&s='+encodeURIComponent(nid.value)+'&t='+encodeURIComponent(ntxm.value));
+ await api('notif','id='+encodeURIComponent(nid.value)+'&s='+encodeURIComponent(nid.value)+'&t='+encodeURIComponent(ntxm.value)+'&bar='+(nbaro.checked?1:0));
  ntxm.value='';loadNotifs();
 }
 async function loadNotifs(){try{const j=await (await fetch('/api/notifs')).json();
- nl.innerHTML=j.length?j.map(n=>`<li class=sp><span class=g><b>${esc(n.sender)}</b>: ${esc(n.text)}</span><button class=x onclick="api('notifclear','id='+encodeURIComponent('${esc(n.id)}'));loadNotifs()">&#10005;</button></li>`).join(''):'<li class=st>no active notifications</li>';
+ nl.innerHTML=j.length?j.map(n=>`<li class=sp><span class=g><b>${esc(n.sender)}</b>${n.cnt>1?' ('+n.cnt+')':''}: ${esc(n.text)}</span><button class=x onclick="api('notifclear','id='+encodeURIComponent('${esc(n.id)}'));loadNotifs()">&#10005;</button></li>`).join(''):'<li class=st>no active notifications</li>';
 }catch(e){}}
 let badgeBuf=null;
 function prevBadge(){
@@ -406,6 +408,7 @@ async function loadCfg(){try{let r=await fetch('/api/config'),j=await r.json();
  if(j.cAcc&&document.activeElement!==cac)cac.value=j.cAcc;
  if(j.notifTxt!=null&&document.activeElement!==ntx)ntx.checked=!!j.notifTxt;
  if(j.notifBar!=null&&document.activeElement!==nbar)nbar.value=j.notifBar;
+ if(j.castNotif!=null&&document.activeElement!==ncast)ncast.value=j.castNotif;
  if(j.twitch!=null&&document.activeElement!==ftw)ftw.value=j.twitch;
  if(j.yt!=null&&document.activeElement!==fyt)fyt.value=j.yt;
  if(j.rss!=null&&document.activeElement!==frs)frs.value=j.rss;
@@ -521,16 +524,23 @@ canvas{border:2px solid #333;border-radius:8px;width:192px;height:192px;image-re
 <button type=button onclick="setFit('fit')">Keep aspect (fit)</button>
 <button type=button onclick="setFit('crop')">Keep aspect (crop)</button>
 <button type=button onclick="setFit('stretch')">Stretch 64&times;64</button></div>
+<div class=seg id=nseg style="margin-top:6px">
+<button type=button onclick="setCN(1)">Notifs: Mini bar</button>
+<button type=button onclick="setCN(2)">Notifs: Card &amp; resume</button>
+<button type=button onclick="setCN(0)">Notifs: Off</button></div>
 <canvas id=cv width=64 height=64></canvas>
 <div id=st style="font-size:13px;color:#aab">Ready</div>
 <div class=note>Use <b>Chrome</b> or <b>Edge</b> to pick an individual browser tab. <b>Firefox</b> only exposes Windows and Screens in its picker (pop YouTube into its own window to cast just that window).</div>
 <video id=vid autoplay playsinline style="display:none"></video>
 <script>
-let s=null,tm=null,busy=false,fc=0,fpsAt=0,fit=localStorage.getItem('dfCastFit')||'fit';
+let s=null,tm=null,busy=false,fc=0,fpsAt=0,fit=localStorage.getItem('dfCastFit')||'fit',cn=1;
 const ctx=cv.getContext('2d',{willReadFrequently:true}),b=new Uint16Array(4096);
 function setFit(m){fit=m;localStorage.setItem('dfCastFit',m);
  [...fseg.children].forEach((x,i)=>x.classList.toggle('on',['fit','crop','stretch'][i]===m))}
-setFit(fit);
+function drawCN(){[...nseg.children].forEach((x,i)=>x.classList.toggle('on',[1,2,0][i]===cn))}
+async function setCN(m){cn=m;drawCN();try{await fetch('/api/castnotif?v='+m,{method:'POST'})}catch(e){}}
+fetch('/api/castnotif').then(r=>r.text()).then(t=>{const v=parseInt(t,10);if(!isNaN(v)){cn=v;drawCN()}}).catch(()=>{});
+setFit(fit);drawCN();
 async function go(){
  try{
   s=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:{ideal:30,max:60}},audio:false});
@@ -668,10 +678,14 @@ void setupWeb() {
   web.on("/cast", HTTP_GET, []() { web.send_P(200, "text/html", CAST_HTML); });
   web.on("/api/caststart", HTTP_POST, []() {
     startCast();
+#ifndef CONCURRENT_BLE_HTTPS
     stopBle();
+#endif
     httpsStart();
     if (!httpsRunning()) {
+#ifndef CONCURRENT_BLE_HTTPS
       setupBle();
+#endif
       ctlStop();
       web.send(500, "text/plain", "HTTPS start failed");
       return;
@@ -806,12 +820,15 @@ void setupWeb() {
     web.send(200, "text/plain", "ok");
   });
   web.on("/api/notifcfg", HTTP_POST, []() {
-    ctlSetNotifCfg(web.arg("txt") == "1", web.arg("bar").toInt());
+    ctlSetNotifCfg(web.arg("txt") == "1", web.arg("bar").toInt(),
+                   web.hasArg("cast") ? web.arg("cast").toInt() : -1);
     web.send(200, "text/plain", "ok");
   });
   web.on("/api/notifs", HTTP_GET, []() { web.send(200, "application/json", notifListJson()); });
   web.on("/api/notif", HTTP_POST, []() {
-    notifPush(web.arg("id"), web.arg("s"), web.arg("t"));
+    bool barOnly = (web.arg("bar") == "1" || web.arg("silent") == "1");
+    int cnt = web.hasArg("cnt") ? web.arg("cnt").toInt() : -1;
+    notifPush(web.arg("id"), web.arg("s"), web.arg("t"), barOnly, cnt);
     web.send(200, "text/plain", "ok");
   });
   web.on("/api/notifclear", HTTP_POST, []() {

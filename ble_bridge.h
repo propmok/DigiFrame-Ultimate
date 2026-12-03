@@ -138,18 +138,37 @@ void processBleCmd(String cmd) {
     String id  = (p1 >= 0) ? arg.substring(0, p1) : "";
     String snd = (p1 >= 0) ? ((p2 >= 0) ? arg.substring(p1 + 1, p2) : arg.substring(p1 + 1)) : arg;
     String txt = (p2 >= 0) ? arg.substring(p2 + 1) : "";
-    notifPush(id, snd, txt);
+    notifPush(id, snd, txt, false, -1);
     bleReply("OK:NOTIF");
+  } else if (cmd.startsWith("MININOTIF:")) {
+    // MININOTIF:id|cnt[|sender|text] (cnt<=0 clears; empty/non-numeric increments)
+    String arg = cmd.substring(10);
+    int p1 = arg.indexOf('|');
+    int p2 = (p1 >= 0) ? arg.indexOf('|', p1 + 1) : -1;
+    int p3 = (p2 >= 0) ? arg.indexOf('|', p2 + 1) : -1;
+    String id = (p1 >= 0) ? arg.substring(0, p1) : arg;
+    int cnt = -1;
+    if (p1 >= 0) {
+      String cs = (p2 >= 0) ? arg.substring(p1 + 1, p2) : arg.substring(p1 + 1);
+      cs.trim();
+      if (cs.length() && (isDigit((unsigned char)cs[0]) || cs[0] == '-')) cnt = cs.toInt();
+    }
+    String snd = (p2 >= 0) ? ((p3 >= 0) ? arg.substring(p2 + 1, p3) : arg.substring(p2 + 1)) : id;
+    String txt = (p3 >= 0) ? arg.substring(p3 + 1) : "";
+    notifPush(id, snd, txt, true, cnt);
+    bleReply("OK:MININOTIF");
   } else if (cmd == "NOTIFCLEAR" || cmd.startsWith("NOTIFCLEAR:")) {
     String id = cmd.length() > 11 ? cmd.substring(11) : "";
     notifClear(id);
     bleReply("OK:NOTIFCLEAR");
   } else if (cmd.startsWith("NOTIFCFG:")) {
     String arg = cmd.substring(9);
-    int c = arg.indexOf(',');
+    int c1 = arg.indexOf(',');
+    int c2 = (c1 >= 0) ? arg.indexOf(',', c1 + 1) : -1;
     bool showT = arg.toInt() != 0;
-    int bar = (c >= 0) ? arg.substring(c + 1).toInt() : cfgNotifBar;
-    ctlSetNotifCfg(showT, bar);
+    int bar = (c1 >= 0) ? arg.substring(c1 + 1, c2 >= 0 ? c2 : arg.length()).toInt() : cfgNotifBar;
+    int cst = (c2 >= 0) ? arg.substring(c2 + 1).toInt() : -1;
+    ctlSetNotifCfg(showT, bar, cst);
     bleReply("OK:NOTIFCFG");
   } else if (cmd.startsWith("LAYOUT:")) {
     // LAYOUT:style,sec,part,spark,aqi,#cTime,#cDate,#cTemp,#cAcc

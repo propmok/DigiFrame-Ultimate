@@ -78,8 +78,11 @@ void fetchWeather() {
   if (heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) >= 36000) {
     WiFiClientSecure c;
     c.setInsecure();
-    if (http.begin(c, "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json") && http.GET() == 200) {
-      String body = http.getString();
+    HTTPClient kpHttp;
+    kpHttp.setTimeout(8000);
+    kpHttp.setReuse(false);
+    if (kpHttp.begin(c, "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json") && kpHttp.GET() == 200) {
+      String body = kpHttp.getString();
       int lastBracket = body.lastIndexOf('[');
       if (lastBracket > 0) {
         String tail = body.substring(lastBracket);
@@ -98,7 +101,7 @@ void fetchWeather() {
         }
       }
     }
-    http.end();
+    kpHttp.end();
   }
 }
 void checkIssOverhead() {

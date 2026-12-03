@@ -100,7 +100,7 @@ enum TgCmd : uint8_t {
   TGC_CELEBRATE, TGC_BRIGHTNESS, TGC_TEST, TGC_ORIENT, TGC_TEMPUNIT,
   TGC_CLOCK24, TGC_INTERVAL, TGC_ADD_EVENT, TGC_DEL_EVENT,
   TGC_ARCADE, TGC_AMBIENT, TGC_CARD, TGC_CAST_CLEAR, TGC_AUTOLOC,
-  TGC_TWITCH_ALERT, TGC_NOTIF, TGC_NOTIF_CLEAR, TGC_REBOOT
+  TGC_TWITCH_ALERT, TGC_NOTIF, TGC_NOTIF_CLEAR, TGC_CAST_NOTIF, TGC_REBOOT
 };
 
 struct TgRequest {
@@ -290,6 +290,9 @@ char cfgAccHex[8]       = "#00ffff";
 
 bool cfgNotifShowText   = true;   // true=full message text, false=badge + "NEW MESSAGE"
 uint8_t cfgNotifBar     = 1;      // 0=off, 1=top, 2=bottom
+uint8_t cfgCastNotif    = 1;      // during cast: 0=off, 1=mini bar overlay, 2=card & resume
+bool cardReturnCast     = false;  // true while MODE_CARD paused an active cast
+uint16_t cardNotifCount = 0;      // >0 when displaying a synced notification card
 const uint16_t *cardBadgeImg = nullptr;
 
 char (*logBuf)[LOG_LINE_LEN] = nullptr;

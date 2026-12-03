@@ -2,11 +2,16 @@
 #pragma once
 
 #include <esp_https_server.h>
+#include <mbedtls/build_info.h>
+#include <mbedtls/pk.h>
+#include <mbedtls/x509_crt.h>
+#if MBEDTLS_VERSION_MAJOR >= 4
+#include <psa/crypto.h>
+#else
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/ecp.h>
 #include <mbedtls/entropy.h>
-#include <mbedtls/pk.h>
-#include <mbedtls/x509_crt.h>
+#endif
 
 extern const char CAST_HTML[] PROGMEM;
 void castSetFrame565(const uint8_t *data, size_t len, bool fromBgTask);
@@ -49,8 +54,14 @@ static bool tlsValidateLoaded() {
   mbedtls_pk_context pk;
   mbedtls_x509_crt_init(&crt);
   mbedtls_pk_init(&pk);
+#if MBEDTLS_VERSION_MAJOR >= 4
+  psa_crypto_init();
+  bool ok = (mbedtls_x509_crt_parse(&crt, tlsCertBuf, tlsCertLen) == 0) &&
+            (mbedtls_pk_parse_key(&pk, tlsKeyBuf, tlsKeyLen, nullptr, 0) == 0);
+#else
   bool ok = (mbedtls_x509_crt_parse(&crt, tlsCertBuf, tlsCertLen) == 0) &&
             (mbedtls_pk_parse_key(&pk, tlsKeyBuf, tlsKeyLen, nullptr, 0, nullptr, nullptr) == 0);
+#endif
   mbedtls_x509_crt_free(&crt);
   mbedtls_pk_free(&pk);
   return ok;
@@ -73,13 +84,16 @@ static bool tlsEnsureCert() {
   free(tlsKeyBuf);  tlsKeyBuf  = nullptr; tlsKeyLen  = 0;
 
   logLine("TLS generating self-signed ECDSA P-256 cert...");
-  mbedtls_entropy_context entropy;
-  mbedtls_ctr_drbg_context ctr_drbg;
   mbedtls_pk_context key;
   mbedtls_x509write_cert crt;
-
+#if MBEDTLS_VERSION_MAJOR >= 4
+  psa_key_id_t psaKey = PSA_KEY_ID_NULL;
+#else
+  mbedtls_entropy_context entropy;
+  mbedtls_ctr_drbg_context ctr_drbg;
   mbedtls_entropy_init(&entropy);
   mbedtls_ctr_drbg_init(&ctr_drbg);
+#endif
   mbedtls_pk_init(&key);
   mbedtls_x509write_crt_init(&crt);
 
@@ -90,12 +104,23 @@ static bool tlsEnsureCert() {
   bool ok = false;
   do {
     if (!tmp) break;
+#if MBEDTLS_VERSION_MAJOR >= 4
+    if (psa_crypto_init() != PSA_SUCCESS) break;
+    psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
+    psa_set_key_type(&attr, PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1));
+    psa_set_key_bits(&attr, 256);
+    psa_set_key_usage_flags(&attr, PSA_KEY_USAGE_SIGN_HASH | PSA_KEY_USAGE_EXPORT);
+    psa_set_key_algorithm(&attr, PSA_ALG_ECDSA(PSA_ALG_SHA_256));
+    if (psa_generate_key(&attr, &psaKey) != PSA_SUCCESS) break;
+    if (mbedtls_pk_copy_from_psa(psaKey, &key) != 0) break;
+#else
     const char *pers = "digiframe_tls";
     if (mbedtls_ctr_drbg_seed(&ctr_drbg, mbedtls_entropy_func, &entropy,
                               (const uint8_t *)pers, strlen(pers)) != 0) break;
     if (mbedtls_pk_setup(&key, mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY)) != 0) break;
     if (mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, mbedtls_pk_ec(key),
                             mbedtls_ctr_drbg_random, &ctr_drbg) != 0) break;
+#endif
 
     mbedtls_x509write_crt_set_version(&crt, MBEDTLS_X509_CRT_VERSION_3);
     mbedtls_x509write_crt_set_md_alg(&crt, MBEDTLS_MD_SHA256);
@@ -124,8 +149,12 @@ static bool tlsEnsureCert() {
     memcpy(tlsKeyBuf, tmp + tmpSize - keyLen, (size_t)keyLen);
     tlsKeyLen = (size_t)keyLen;
 
+#if MBEDTLS_VERSION_MAJOR >= 4
+    int certLen = mbedtls_x509write_crt_der(&crt, tmp, tmpSize);
+#else
     int certLen = mbedtls_x509write_crt_der(&crt, tmp, tmpSize,
                                             mbedtls_ctr_drbg_random, &ctr_drbg);
+#endif
     if (certLen <= 0) break;
     tlsCertBuf = (uint8_t *)heap_caps_malloc((size_t)certLen, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!tlsCertBuf) tlsCertBuf = (uint8_t *)malloc((size_t)certLen);
@@ -142,8 +171,12 @@ static bool tlsEnsureCert() {
   free(tmp);
   mbedtls_x509write_crt_free(&crt);
   mbedtls_pk_free(&key);
+#if MBEDTLS_VERSION_MAJOR >= 4
+  if (psaKey != PSA_KEY_ID_NULL) psa_destroy_key(psaKey);
+#else
   mbedtls_ctr_drbg_free(&ctr_drbg);
   mbedtls_entropy_free(&entropy);
+#endif
 
   if (!ok) {
     free(tlsCertBuf); tlsCertBuf = nullptr; tlsCertLen = 0;
@@ -204,6 +237,23 @@ static esp_err_t httpsStopPostHandler(httpd_req_t *req) {
   return httpd_resp_sendstr(req, "ok");
 }
 
+static esp_err_t httpsCastNotifGetHandler(httpd_req_t *req) {
+  char out[4];
+  snprintf(out, sizeof(out), "%d", (int)cfgCastNotif);
+  httpd_resp_set_type(req, "text/plain");
+  return httpd_resp_sendstr(req, out);
+}
+
+static esp_err_t httpsCastNotifPostHandler(httpd_req_t *req) {
+  char q[32] = "", v[8] = "";
+  if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK &&
+      httpd_query_key_value(q, "v", v, sizeof(v)) == ESP_OK) {
+    tgEnqueue(TGC_CAST_NOTIF, constrain(atoi(v), 0, 2));
+  }
+  httpd_resp_set_type(req, "text/plain");
+  return httpd_resp_sendstr(req, "ok");
+}
+
 void httpsStart() {
   if (httpsServer) return;
   if (!tlsEnsureCert()) return;
@@ -217,7 +267,7 @@ void httpsStart() {
   httpd_ssl_config_t cfg = HTTPD_SSL_CONFIG_DEFAULT();
   cfg.httpd.stack_size       = 10240;
   cfg.httpd.max_open_sockets = 1;
-  cfg.httpd.max_uri_handlers = 6;
+  cfg.httpd.max_uri_handlers = 8;
   cfg.httpd.lru_purge_enable = true;
   cfg.transport_mode         = HTTPD_SSL_TRANSPORT_SECURE;
   cfg.port_secure            = 443;
@@ -233,16 +283,20 @@ void httpsStart() {
     return;
   }
 
-  static const httpd_uri_t uRoot = { "/",            HTTP_GET,  httpsRootHandler,     nullptr };
-  static const httpd_uri_t uCast = { "/cast",        HTTP_GET,  httpsCastPageHandler, nullptr };
-  static const httpd_uri_t uFav  = { "/favicon.ico", HTTP_GET,  httpsFaviconHandler,  nullptr };
-  static const httpd_uri_t uPost = { "/api/cast",    HTTP_POST, httpsCastPostHandler, nullptr };
-  static const httpd_uri_t uStop = { "/api/stop",    HTTP_POST, httpsStopPostHandler, nullptr };
+  static const httpd_uri_t uRoot    = { "/",              HTTP_GET,  httpsRootHandler,          nullptr };
+  static const httpd_uri_t uCast    = { "/cast",          HTTP_GET,  httpsCastPageHandler,      nullptr };
+  static const httpd_uri_t uFav     = { "/favicon.ico",   HTTP_GET,  httpsFaviconHandler,       nullptr };
+  static const httpd_uri_t uPost    = { "/api/cast",      HTTP_POST, httpsCastPostHandler,      nullptr };
+  static const httpd_uri_t uStop    = { "/api/stop",      HTTP_POST, httpsStopPostHandler,      nullptr };
+  static const httpd_uri_t uCnfGet  = { "/api/castnotif", HTTP_GET,  httpsCastNotifGetHandler,  nullptr };
+  static const httpd_uri_t uCnfPost = { "/api/castnotif", HTTP_POST, httpsCastNotifPostHandler, nullptr };
   httpd_register_uri_handler(httpsServer, &uRoot);
   httpd_register_uri_handler(httpsServer, &uCast);
   httpd_register_uri_handler(httpsServer, &uFav);
   httpd_register_uri_handler(httpsServer, &uPost);
   httpd_register_uri_handler(httpsServer, &uStop);
+  httpd_register_uri_handler(httpsServer, &uCnfGet);
+  httpd_register_uri_handler(httpsServer, &uCnfPost);
   logLine("HTTPS ready on port 443 (/cast) heap=" +
           String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024) + "KB");
 }
