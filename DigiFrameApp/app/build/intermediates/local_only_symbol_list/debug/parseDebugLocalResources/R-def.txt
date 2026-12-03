@@ -1,5 +1,7 @@
 R_DEF: Internal format may change without notice
 local
+color ic_launcher_background
+drawable ic_launcher_foreground
 drawable ic_tile_frame
 id btn_w_celeb
 id btn_w_clock
@@ -8,6 +10,8 @@ id btn_w_timer
 id widget_status
 id widget_title
 layout digiframe_widget
+mipmap ic_launcher
+mipmap ic_launcher_round
 string app_name
 string notif_listener_label
 style Theme.DigiFrameApp

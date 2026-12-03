@@ -1,6 +1,62 @@
 [
     {
-        "merged": "com.digiframe.tvcast.tv-debug-32:/drawable_tv_banner.xml.flat",
-        "source": "com.digiframe.tvcast.tv-main-34:/drawable/tv_banner.xml"
+        "merged": "C:\\Users\\A\\.gradle\\daemon\\9.6.0\\com.digiframe.tvcast.tv-debug-32:\\drawable_tv_banner.xml.flat",
+        "source": "C:\\Users\\A\\.gradle\\daemon\\9.6.0\\com.digiframe.tvcast.tv-main-34:\\drawable\\tv_banner.xml"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/mipmap-xxxhdpi_ic_launcher_round.png.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/mipmap-xxxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/drawable-xhdpi_tv_banner.png.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/drawable-xhdpi/tv_banner.png"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/drawable-nodpi_ic_launcher_foreground.png.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/drawable-nodpi/ic_launcher_foreground.png"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/mipmap-anydpi-v26_ic_launcher_round.xml.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/mipmap-anydpi-v26/ic_launcher_round.xml"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/mipmap-xxhdpi_ic_launcher_round.png.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/mipmap-xxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/mipmap-xxxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/mipmap-mdpi_ic_launcher.png.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/mipmap-mdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/mipmap-xhdpi_ic_launcher.png.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/mipmap-xhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/mipmap-hdpi_ic_launcher_round.png.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/mipmap-hdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/mipmap-xhdpi_ic_launcher_round.png.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/mipmap-xhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/mipmap-hdpi_ic_launcher.png.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/mipmap-hdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/mipmap-xxhdpi_ic_launcher.png.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/mipmap-xxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/mipmap-mdpi_ic_launcher_round.png.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/mipmap-mdpi/ic_launcher_round.png"
     }
 ]

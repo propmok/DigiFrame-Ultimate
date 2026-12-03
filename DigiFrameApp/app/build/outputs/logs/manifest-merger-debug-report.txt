@@ -1,9 +1,9 @@
 -- Merging decision tree log ---
 manifest
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:2:1-95:12
-INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:2:1-95:12
-INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:2:1-95:12
-INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:2:1-95:12
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:2:1-97:12
+INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:2:1-97:12
+INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:2:1-97:12
+INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:2:1-97:12
 MERGED from [androidx.compose.material3:material3-android:1.4.0] C:\Users\A\.gradle\caches\9.6.0\transforms\efb2311b560f1efd6f90557fb9dd238c\transformed\material3\AndroidManifest.xml:17:1-22:12
 MERGED from [androidx.compose.animation:animation-core-android:1.12.0] C:\Users\A\.gradle\caches\9.6.0\transforms\7897e4352da122e8e825c2fa0c826819\transformed\animation-core\AndroidManifest.xml:2:1-7:12
 MERGED from [androidx.compose.material:material-ripple-android:1.12.0] C:\Users\A\.gradle\caches\9.6.0\transforms\fd8ece15c49aae9a06c054534104d88f\transformed\material-ripple\AndroidManifest.xml:2:1-7:12
@@ -138,8 +138,8 @@ ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\Andr
 	android:name
 		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:30:9-53
 application
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:33:5-94:19
-INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:33:5-94:19
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:33:5-96:19
+INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:33:5-96:19
 MERGED from [androidx.window:window:1.5.0] C:\Users\A\.gradle\caches\9.6.0\transforms\c1a7f8d12ab21cbc86751ec7b7dee08c\transformed\window-1.5.0\AndroidManifest.xml:22:5-29:19
 MERGED from [androidx.window:window:1.5.0] C:\Users\A\.gradle\caches\9.6.0\transforms\c1a7f8d12ab21cbc86751ec7b7dee08c\transformed\window-1.5.0\AndroidManifest.xml:22:5-29:19
 MERGED from [androidx.emoji2:emoji2:1.4.0] C:\Users\A\.gradle\caches\9.6.0\transforms\d97d58b19b324453e2ce36310d9bc0ae\transformed\emoji2-1.4.0\AndroidManifest.xml:23:5-33:19
@@ -161,109 +161,113 @@ MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] C:\Users\A\
 	android:appComponentFactory
 		ADDED from [androidx.core:core:1.19.1] C:\Users\A\.gradle\caches\9.6.0\transforms\966fdc375f2f87da9abe1f05ed52b40a\transformed\core-1.19.1\AndroidManifest.xml:28:18-86
 	android:supportsRtl
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:37:9-35
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:39:9-35
 	android:label
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:36:9-41
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:37:9-41
+	android:roundIcon
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:38:9-54
+	android:icon
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:36:9-43
 	android:allowBackup
 		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:35:9-35
 	android:theme
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:38:9-50
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:40:9-50
 	android:usesCleartextTraffic
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:39:9-44
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:41:9-44
 	android:name
 		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:34:9-37
 activity#com.digiframe.companion.MainActivity
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:41:9-49:20
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:43:9-51:20
 	android:windowSoftInputMode
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:44:13-55
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:46:13-55
 	android:exported
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:43:13-36
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:45:13-36
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:42:13-41
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:44:13-41
 intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:45:13-48:29
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:47:13-50:29
 action#android.intent.action.MAIN
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:46:17-69
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:48:17-69
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:46:25-66
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:48:25-66
 category#android.intent.category.LAUNCHER
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:47:17-77
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:49:17-77
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:47:27-74
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:49:27-74
 service#com.digiframe.companion.notif.DigiNotifListener
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:51:9-59:19
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:53:9-61:19
 	android:label
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:54:13-57
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:56:13-57
 	android:exported
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:53:13-36
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:55:13-36
 	android:permission
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:55:13-87
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:57:13-87
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:52:13-52
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:54:13-52
 intent-filter#action:name:android.service.notification.NotificationListenerService
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:56:13-58:29
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:58:13-60:29
 action#android.service.notification.NotificationListenerService
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:57:17-99
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:59:17-99
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:57:25-96
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:59:25-96
 service#com.digiframe.companion.ble.BleReconnectService
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:61:9-64:63
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:63:9-66:63
 	android:exported
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:63:13-37
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:65:13-37
 	android:foregroundServiceType
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:64:13-60
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:66:13-60
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:62:13-52
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:64:13-52
 service#com.digiframe.companion.media.ScreenCastService
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:66:9-69:63
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:68:9-71:63
 	android:exported
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:68:13-37
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:70:13-37
 	android:foregroundServiceType
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:69:13-60
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:71:13-60
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:67:13-52
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:69:13-52
 service#com.digiframe.companion.tile.DigiFrameQuickTile
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:71:9-80:19
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:73:9-82:19
 	android:label
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:75:13-38
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:77:13-38
 	android:exported
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:73:13-36
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:75:13-36
 	android:permission
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:76:13-77
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:78:13-77
 	android:icon
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:74:13-51
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:76:13-51
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:72:13-52
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:74:13-52
 intent-filter#action:name:android.service.quicksettings.action.QS_TILE
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:77:13-79:29
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:79:13-81:29
 action#android.service.quicksettings.action.QS_TILE
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:78:17-87
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:80:17-87
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:78:25-84
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:80:25-84
 receiver#com.digiframe.companion.widget.DigiFrameWidgetProvider
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:82:9-93:20
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:84:9-95:20
 	android:label
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:85:13-53
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:87:13-53
 	android:exported
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:84:13-36
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:86:13-36
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:83:13-59
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:85:13-59
 intent-filter#action:name:android.appwidget.action.APPWIDGET_UPDATE+action:name:com.digiframe.companion.WIDGET_ACTION
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:86:13-89:29
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:88:13-91:29
 action#android.appwidget.action.APPWIDGET_UPDATE
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:87:17-84
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:89:17-84
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:87:25-81
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:89:25-81
 action#com.digiframe.companion.WIDGET_ACTION
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:88:17-80
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:90:17-80
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:88:25-77
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:90:25-77
 meta-data#android.appwidget.provider
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:90:13-92:65
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:92:13-94:65
 	android:resource
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:92:17-62
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:94:17-62
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:91:17-58
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml:93:17-58
 uses-sdk
 INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml reason: use-sdk injection requested
 INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\app\src\main\AndroidManifest.xml

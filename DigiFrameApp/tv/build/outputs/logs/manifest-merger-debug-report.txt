@@ -1,9 +1,9 @@
 -- Merging decision tree log ---
 manifest
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:2:1-42:12
-INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:2:1-42:12
-INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:2:1-42:12
-INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:2:1-42:12
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:2:1-44:12
+INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:2:1-44:12
+INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:2:1-44:12
+INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:2:1-44:12
 MERGED from [androidx.navigationevent:navigationevent-android:1.0.0] C:\Users\A\.gradle\caches\9.6.0\transforms\142efa6290718ed6a101ed1167d271e1\transformed\navigationevent\AndroidManifest.xml:2:1-7:12
 MERGED from [androidx.navigationevent:navigationevent-compose-android:1.0.0] C:\Users\A\.gradle\caches\9.6.0\transforms\c24cf46db026ba75b0be1625aebc4b7e\transformed\navigationevent-compose\AndroidManifest.xml:2:1-7:12
 MERGED from [androidx.compose.material3:material3-android:1.4.0] C:\Users\A\.gradle\caches\9.6.0\transforms\efb2311b560f1efd6f90557fb9dd238c\transformed\material3\AndroidManifest.xml:17:1-22:12
@@ -100,8 +100,8 @@ ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\Andro
 	android:name
 		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:15:9-52
 application
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:18:5-41:19
-INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:18:5-41:19
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:18:5-43:19
+INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:18:5-43:19
 MERGED from [androidx.window:window:1.5.0] C:\Users\A\.gradle\caches\9.6.0\transforms\c1a7f8d12ab21cbc86751ec7b7dee08c\transformed\window-1.5.0\AndroidManifest.xml:22:5-29:19
 MERGED from [androidx.window:window:1.5.0] C:\Users\A\.gradle\caches\9.6.0\transforms\c1a7f8d12ab21cbc86751ec7b7dee08c\transformed\window-1.5.0\AndroidManifest.xml:22:5-29:19
 MERGED from [androidx.emoji2:emoji2:1.4.0] C:\Users\A\.gradle\caches\9.6.0\transforms\d97d58b19b324453e2ce36310d9bc0ae\transformed\emoji2-1.4.0\AndroidManifest.xml:23:5-33:19
@@ -123,47 +123,51 @@ MERGED from [androidx.versionedparcelable:versionedparcelable:1.1.1] C:\Users\A\
 	android:appComponentFactory
 		ADDED from [androidx.core:core:1.19.1] C:\Users\A\.gradle\caches\9.6.0\transforms\966fdc375f2f87da9abe1f05ed52b40a\transformed\core-1.19.1\AndroidManifest.xml:28:18-86
 	android:supportsRtl
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:22:9-35
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:24:9-35
 	android:label
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:21:9-41
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:22:9-41
+	android:roundIcon
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:23:9-54
+	android:icon
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:21:9-43
 	android:allowBackup
 		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:19:9-35
 	android:banner
 		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:20:9-45
 	android:theme
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:23:9-49
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:25:9-49
 	android:usesCleartextTraffic
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:24:9-44
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:26:9-44
 activity#com.digiframe.tvcast.TvMainActivity
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:26:9-35:20
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:28:9-37:20
 	android:screenOrientation
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:29:13-50
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:31:13-50
 	android:exported
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:28:13-36
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:30:13-36
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:27:13-43
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:29:13-43
 intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER+category:name:android.intent.category.LEANBACK_LAUNCHER
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:30:13-34:29
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:32:13-36:29
 action#android.intent.action.MAIN
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:31:17-69
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:33:17-69
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:31:25-66
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:33:25-66
 category#android.intent.category.LAUNCHER
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:32:17-77
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:34:17-77
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:32:27-74
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:34:27-74
 category#android.intent.category.LEANBACK_LAUNCHER
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:33:17-86
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:35:17-86
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:33:27-83
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:35:27-83
 service#com.digiframe.tvcast.TvCastService
-ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:37:9-40:63
+ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:39:9-42:63
 	android:exported
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:39:13-37
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:41:13-37
 	android:foregroundServiceType
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:40:13-60
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:42:13-60
 	android:name
-		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:38:13-42
+		ADDED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml:40:13-42
 uses-sdk
 INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml reason: use-sdk injection requested
 INJECTED from C:\Users\A\Documents\Arduino\DigiFrame\DigiFrameApp\tv\src\main\AndroidManifest.xml

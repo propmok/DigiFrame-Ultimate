@@ -1,4 +1,8 @@
 com.digiframe.tvcast
+color ic_launcher_background
+drawable ic_launcher_foreground
 drawable tv_banner
+mipmap ic_launcher
+mipmap ic_launcher_round
 string app_name
 style Theme_DigiFrameTv

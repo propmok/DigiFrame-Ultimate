@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="ic_launcher_background">#090911</color>
     <string name="app_name">DigiFrame TV Cast</string>
     <style name="Theme.DigiFrameTv" parent="android:Theme.Material.NoActionBar"/>
 </resources>

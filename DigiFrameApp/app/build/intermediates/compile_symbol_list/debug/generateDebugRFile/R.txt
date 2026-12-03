@@ -1,3 +1,5 @@
+int color ic_launcher_background 0x0
+int drawable ic_launcher_foreground 0x0
 int drawable ic_tile_frame 0x0
 int id btn_w_celeb 0x0
 int id btn_w_clock 0x0
@@ -6,6 +8,8 @@ int id btn_w_timer 0x0
 int id widget_status 0x0
 int id widget_title 0x0
 int layout digiframe_widget 0x0
+int mipmap ic_launcher 0x0
+int mipmap ic_launcher_round 0x0
 int string app_name 0x0
 int string notif_listener_label 0x0
 int style Theme_DigiFrameApp 0x0
