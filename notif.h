@@ -267,7 +267,7 @@ void notifPush(const String &rawId, const String &rawSender, const String &rawTe
     n.atMs     = millis();
   }
 
-  if (barOnly) {
+  if (barOnly || (cfgDndEn && tmNow.tm_year > 120 && isHourInRange(tmNow.tm_hour, cfgDndStart, cfgDndEnd))) {
     if (mode == MODE_CAST) castDirty = true;
     return;
   }

@@ -2,6 +2,13 @@
 #pragma once
 
 #include <esp_https_server.h>
+#include <lwip/sockets.h>
+#if __has_include(<esp_coexist.h>)
+#include <esp_coexist.h>
+#define DF_HAS_COEX 1
+#else
+#define DF_HAS_COEX 0
+#endif
 #include <mbedtls/build_info.h>
 #include <mbedtls/pk.h>
 #include <mbedtls/x509_crt.h>
@@ -254,6 +261,13 @@ static esp_err_t httpsCastNotifPostHandler(httpd_req_t *req) {
   return httpd_resp_sendstr(req, "ok");
 }
 
+static esp_err_t httpsOpenSocketCb(httpd_handle_t hd, int sockfd) {
+  (void)hd;
+  int one = 1;
+  setsockopt(sockfd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+  return ESP_OK;
+}
+
 void httpsStart() {
   if (httpsServer) return;
   if (!tlsEnsureCert()) return;
@@ -266,9 +280,10 @@ void httpsStart() {
 
   httpd_ssl_config_t cfg = HTTPD_SSL_CONFIG_DEFAULT();
   cfg.httpd.stack_size       = 10240;
-  cfg.httpd.max_open_sockets = 1;
+  cfg.httpd.max_open_sockets = 3;
   cfg.httpd.max_uri_handlers = 8;
   cfg.httpd.lru_purge_enable = true;
+  cfg.httpd.open_fn          = httpsOpenSocketCb;
   cfg.transport_mode         = HTTPD_SSL_TRANSPORT_SECURE;
   cfg.port_secure            = 443;
   cfg.servercert             = tlsCertBuf;
@@ -297,6 +312,9 @@ void httpsStart() {
   httpd_register_uri_handler(httpsServer, &uStop);
   httpd_register_uri_handler(httpsServer, &uCnfGet);
   httpd_register_uri_handler(httpsServer, &uCnfPost);
+#if DF_HAS_COEX
+  esp_coex_preference_set(ESP_COEX_PREFER_WIFI);
+#endif
   logLine("HTTPS ready on port 443 (/cast) heap=" +
           String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024) + "KB");
 }
@@ -309,5 +327,8 @@ void httpsStop() {
   if (!httpsServer) return;
   httpd_ssl_stop(httpsServer);
   httpsServer = nullptr;
+#if DF_HAS_COEX
+  esp_coex_preference_set(ESP_COEX_PREFER_BALANCE);
+#endif
   logLine("HTTPS stopped");
 }

@@ -156,6 +156,9 @@ void renderClock() {
   if (twitchLiveNow.length() && !redSleep && !topBar) {
     dma->fillRect(PANEL_W - 3, 1, 2, 2, RGB565(160, 70, 255));
   }
+  if ((stickyNote.length() || stickyStreak > 0) && !redSleep && !topBar) {
+    dma->fillRect(PANEL_W - 7, 1, 2, 2, RGB565(255, 195, 65));
+  }
 
   char tBuf[16];
   bool isPm = false;
@@ -180,8 +183,20 @@ void renderClock() {
 
   uint32_t ms = millis();
   if (timerEndMs > 0 && ms >= timerEndMs) {
-    timerEndMs = 0; timerTotalMs = 0;
-    startCard("TIMER", "TIME UP!", "star", "#ff6644", 12);
+    if (pomLoop && pomWorkSec > 0 && pomBreakSec > 0) {
+      pomIsBreak = !pomIsBreak;
+      uint16_t nextSec = pomIsBreak ? pomBreakSec : pomWorkSec;
+      timerTotalMs = (uint32_t)nextSec * 1000UL;
+      timerEndMs   = ms + timerTotalMs;
+      startCard(pomIsBreak ? "BREAK TIME!" : "FOCUS TIME!",
+                String(nextSec / 60) + " MIN LOOP",
+                pomIsBreak ? "sun" : "bolt",
+                pomIsBreak ? "#3ce66e" : "#ff5078",
+                6);
+    } else {
+      timerEndMs = 0; timerTotalMs = 0; pomLoop = false; pomIsBreak = false;
+      startCard("TIMER", "TIME UP!", "star", "#ff6644", 12);
+    }
     panelPresent();
     return;
   }

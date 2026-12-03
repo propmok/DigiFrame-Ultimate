@@ -1,0 +1,13 @@
+com.digiframe.companion
+drawable ic_tile_frame
+id btn_w_celeb
+id btn_w_clock
+id btn_w_dim
+id btn_w_timer
+id widget_status
+id widget_title
+layout digiframe_widget
+string app_name
+string notif_listener_label
+style Theme_DigiFrameApp
+xml digiframe_widget_info

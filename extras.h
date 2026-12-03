@@ -29,7 +29,7 @@ bool      arcadeBtnB     = false;
 uint32_t  arcadeInputAt  = 0;
 bool      arcadeResetReq = false;
 
-// 0=Matrix, 1=Starfield, 2=Plasma, 3=Fire, 4=Lava Lamp, 5=Equalizer, 6=Aurora
+// 0=Matrix, 1=Starfield, 2=Plasma, 3=Fire, 4=Lava, 5=EQ, 6=Aurora, 7=Vinyl, 8=Radial, 9=BassMatrix, 10=Wave
 uint8_t   ambientMode    = 0;
 bool      ambientClk     = true;          // overlay minimal clock
 
@@ -120,16 +120,42 @@ void castDrawPixel(int x, int y, uint8_t r, uint8_t g, uint8_t b) {
 }
 
 void runCast() {
+  static uint32_t lastTickerScrollAt = 0;
+  bool hasTicker = castTicker.length() > 0 && (castTickerEndsAt == 0 || (int32_t)(millis() - castTickerEndsAt) < 0);
+  if (hasTicker && frameDue && (millis() - lastTickerScrollAt >= 45UL)) {
+    lastTickerScrollAt = millis();
+    castDirty = true;
+  }
   if (!castDirty || !castBuf || !dma) return;
-  castDirty = false;
+  uint16_t *src = castDrawBuf ? castDrawBuf : castBuf;
   portENTER_CRITICAL(&castMux);
+  castDirty = false;
+  if (castDrawBuf) {
+    memcpy(castDrawBuf, castBuf, PANEL_W * PANEL_H * sizeof(uint16_t));
+  }
+  portEXIT_CRITICAL(&castMux);
   for (int y = 0; y < PANEL_H; y++) {
-    uint16_t *row = castBuf + y * PANEL_W;
+    uint16_t *row = src + y * PANEL_W;
     for (int x = 0; x < PANEL_W; x++) {
       dma->drawPixel(x, y, row[x]);
     }
   }
-  portEXIT_CRITICAL(&castMux);
+  if (hasTicker) {
+    dma->fillRect(0, PANEL_H - 10, PANEL_W, 10, dma->color565(8, 10, 18));
+    dma->drawFastHLine(0, PANEL_H - 10, PANEL_W, dma->color565(36, 46, 70));
+    int tw = textWidth(castTicker, 1);
+    int tx = 2;
+    if (tw > PANEL_W - 4) {
+      int span = tw + 18;
+      tx = 2 - (int)((millis() / 55UL) % span);
+    }
+    drawText(tx, PANEL_H - 9, castTicker, 1, dma->color565(245, 250, 255));
+    if (tw > PANEL_W - 4) drawText(tx + tw + 18, PANEL_H - 9, castTicker, 1, dma->color565(245, 250, 255));
+    if (castMediaProg > 0) {
+      int pw = constrain((PANEL_W * (int)castMediaProg) / 100, 1, PANEL_W);
+      dma->drawFastHLine(0, PANEL_H - 1, pw, dma->color565(56, 225, 165));
+    }
+  }
   if (cfgCastNotif == 1 && notifActiveCount() > 0) {
     drawClockNotifBar(cfgNotifBar == 2 ? (PANEL_H - 9) : 0);
   }
@@ -660,11 +686,11 @@ void runArcade() {
   panelPresent();
 }
 // --- BOX 7 OF 8 ---
-/* ==================== 4. AMBIENT MODE (7 Visualizers) ==================== */
+/* ==================== 4. AMBIENT MODE (11 Visualizers) ==================== */
 void startAmbient(int style = -1, bool showClock = true) {
   closeGif();
-  if (style >= 0) ambientMode = (uint8_t)(style % 7);
-  else            ambientMode = (ambientMode + 1) % 7;
+  if (style >= 0) ambientMode = (uint8_t)(style % 11);
+  else            ambientMode = (ambientMode + 1) % 11;
   ambientClk = showClock;
   mode = MODE_AMBIENT;
   logLine("Mode -> AMBIENT #" + String(ambientMode));
@@ -767,7 +793,7 @@ void runAmbient() {
         dma->fillRect(b * 4, py, 3, 1, dma->color565(255, 255, 255));
       }
     }
-  } else {
+  } else if (ambientMode == 6) {
     // 6: Aurora
     dma->fillScreen(0);
     for (int x = 0; x < PANEL_W; x++) {
@@ -779,6 +805,86 @@ void runAmbient() {
       for (int y = w2 - 6; y <= w2 + 6; y++)
         if (y >= 0 && y < PANEL_H)
           dma->drawPixel(x, y, dma->color565(130, 50, 220 - abs(y - w2) * 26));
+    }
+  } else {
+    // 7..10 Audio-Reactive Advanced Visualizers
+    bool liveEq = (bleEqLastAt != 0 && (millis() - bleEqLastAt) < 1500UL);
+    int bass = 0;
+    int bands[16];
+    for (int b = 0; b < 16; b++) {
+      bands[b] = liveEq ? (int)bleEqBands[b]
+                        : (5 + (int)((sinf(f * 0.14f + b * 0.65f) + 1.0f) * 16.0f));
+      if (b < 4) bass += bands[b];
+    }
+    bass /= 4;
+    if (ambientMode == 7) {
+      // 7: Spinning 8-Bit Vinyl Turntable
+      static float vinylAng = 0.0f;
+      vinylAng += 0.08f + (bass * 0.006f);
+      dma->fillScreen(dma->color565(8, 10, 16));
+      const int cx = 31, cy = 32;
+      dma->fillCircle(cx, cy, 27, dma->color565(20, 22, 28));
+      dma->drawCircle(cx, cy, 27, dma->color565(70, 80, 100));
+      dma->drawCircle(cx, cy, 22, dma->color565(38, 42, 54));
+      dma->drawCircle(cx, cy, 17, dma->color565(42, 46, 58));
+      for (int k = 0; k < 3; k++) {
+        float a = vinylAng + k * 2.094f;
+        int sx = cx + (int)(cosf(a) * 18.0f), sy = cy + (int)(sinf(a) * 18.0f);
+        dma->drawPixel(sx, sy, dma->color565(180, 210, 255));
+        int ix = cx + (int)(cosf(a + 0.5f) * 13.0f), iy = cy + (int)(sinf(a + 0.5f) * 13.0f);
+        dma->drawPixel(ix, iy, dma->color565(120, 140, 175));
+      }
+      uint8_t glow = (uint8_t)constrain(120 + bass * 5, 120, 255);
+      dma->fillCircle(cx, cy, 9, dma->color565(glow, 70, 95));
+      dma->fillCircle(cx, cy, 2, dma->color565(245, 245, 250));
+      // Tonearm
+      dma->drawLine(58, 7, 56, 26, dma->color565(190, 200, 220));
+      dma->drawLine(56, 26, 46, 36, dma->color565(235, 200, 90));
+    } else if (ambientMode == 8) {
+      // 8: Radial Beat Spectrum Ring
+      dma->fillScreen(0);
+      const int cx = 31, cy = 31;
+      for (int b = 0; b < 16; b++) {
+        float a = (b / 16.0f) * 6.28318f + f * 0.025f;
+        int len = 10 + (constrain(bands[b], 0, 24) * 20) / 24;
+        int x1 = cx + (int)(cosf(a) * 9.0f),  y1 = cy + (int)(sinf(a) * 9.0f);
+        int x2 = cx + (int)(cosf(a) * len),   y2 = cy + (int)(sinf(a) * len);
+        uint16_t col = dma->color565(60 + b * 12, 235 - b * 9, 255 - (b * 6));
+        dma->drawLine(x1, y1, x2, y2, col);
+        dma->drawPixel(x2, y2, dma->color565(255, 255, 255));
+      }
+      dma->drawCircle(cx, cy, 8 + min(3, bass / 8), dma->color565(80, 220, 255));
+    } else if (ambientMode == 9) {
+      // 9: Bass-Reactive Cyber Matrix
+      dma->fillScreen(0);
+      int speed = 1 + (bass / 7);
+      for (int x = 0; x < PANEL_W; x += 2) {
+        int band = bands[(x / 4) % 16];
+        int head = ((int)(f * speed * (1 + (x % 3))) + prng8(x * 19)) % (PANEL_H + 18);
+        int tailLen = 8 + min(12, band / 2);
+        for (int t = 0; t < tailLen; t++) {
+          int y = head - t;
+          if (y >= 0 && y < PANEL_H) {
+            uint8_t g = (t == 0) ? 255 : (uint8_t)max(20, 230 - t * 14);
+            uint8_t bl = (band > 16) ? 140 : 35;
+            dma->drawPixel(x, y, dma->color565(t == 0 ? 220 : 0, g, t == 0 ? 255 : bl));
+          }
+        }
+      }
+    } else {
+      // 10: Live Waveform Oscilloscope
+      dma->fillScreen(0);
+      dma->drawFastHLine(0, 32, PANEL_W, dma->color565(18, 30, 44));
+      int px = 0, py = 32;
+      for (int x = 0; x < PANEL_W; x++) {
+        int bi = (x * 15) / (PANEL_W - 1);
+        float sgn = ((x % 8) < 4) ? 1.0f : -1.0f;
+        float wave = sinf(x * 0.22f + f * 0.35f) * (2.0f + bands[bi] * 0.85f * sgn);
+        int y = constrain(32 + (int)wave, 2, PANEL_H - 3);
+        uint16_t col = dma->color565(40 + x * 3, 240 - x * 2, 255);
+        if (x > 0) dma->drawLine(px, py, x, y, col);
+        px = x; py = y;
+      }
     }
   }
   drawAmbientClockOverlay();

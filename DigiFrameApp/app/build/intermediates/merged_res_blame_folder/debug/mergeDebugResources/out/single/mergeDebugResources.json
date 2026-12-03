@@ -1,0 +1,14 @@
+[
+    {
+        "merged": "com.digiframe.companion.app-debug-32:/layout_digiframe_widget.xml.flat",
+        "source": "com.digiframe.companion.app-main-34:/layout/digiframe_widget.xml"
+    },
+    {
+        "merged": "com.digiframe.companion.app-debug-32:/drawable_ic_tile_frame.xml.flat",
+        "source": "com.digiframe.companion.app-main-34:/drawable/ic_tile_frame.xml"
+    },
+    {
+        "merged": "com.digiframe.companion.app-debug-32:/xml_digiframe_widget_info.xml.flat",
+        "source": "com.digiframe.companion.app-main-34:/xml/digiframe_widget_info.xml"
+    }
+]

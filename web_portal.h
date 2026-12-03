@@ -3,9 +3,10 @@
 
 const char DASH_HTML[] PROGMEM = R"HTML(<!doctype html><html><head>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>DigiFrame</title>
-<style>body{font-family:system-ui;background:#141420;color:#eee;max-width:420px;margin:auto;padding:16px}
-h1{color:#ffb3de;font-size:22px;margin:0 0 2px}fieldset{border:1px solid #333;border-radius:10px;margin:12px 0;padding:12px}
-legend{color:#aab}button,input,select{border-radius:8px;border:1px solid #444;background:#222;color:#eee;padding:8px;margin:3px 2px}
+<style>*{box-sizing:border-box}
+body{font-family:system-ui;background:#141420;color:#eee;max-width:440px;margin:auto;padding:16px}
+h1{color:#ffb3de;font-size:22px;margin:0 0 6px}fieldset{border:1px solid #333;border-radius:10px;margin:12px 0;padding:12px;background:#171725;min-width:0}
+legend{color:#aab;padding:0 6px;font-weight:600;font-size:13px}button,input,select{border-radius:8px;border:1px solid #444;background:#222;color:#eee;padding:8px;margin:3px 2px}
 button{cursor:pointer;background:#ff5078;border:0}li{margin:6px 0;list-style:none}ul{padding:0;margin:6px 0}
 .st{font-size:12px;color:#aab;margin-top:4px}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
@@ -41,7 +42,20 @@ button.tu{min-width:48px;margin-left:6px}button.tu.off{background:#23233a;color:
 #pgrid input{margin:2px 0;min-width:0}
 #panban{display:none;align-items:center;gap:9px;margin:8px 0;padding:9px 10px;font-size:13px;
  border-radius:8px;background:#2b2614;border:1px solid #6b5a2f;color:#f0e6c8}
-#panban .g{flex:1;min-width:0}#panban button{padding:6px 10px;font-size:12px;white-space:nowrap}</style>
+#panban .g{flex:1;min-width:0}#panban button{padding:6px 10px;font-size:12px;white-space:nowrap}
+@media(min-width:760px){
+ body{max-width:1140px;padding:24px 28px}
+ h1{font-size:26px}
+ #strip{padding:9px 14px;font-size:13px}
+ .tabs{justify-content:flex-start;gap:8px;border-bottom:1px solid #26263a;padding:6px 0 12px;margin:14px 0 18px}
+ .tabs label{flex:0 0 auto;min-width:116px;padding:9px 18px;font-weight:600}
+ #t1:checked~#p1,#t2:checked~#p2,#t3:checked~#p3,#t4:checked~#p4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+ .pane fieldset{margin:0;padding:14px 16px}
+ #p1>.row:first-child,#p1>fieldset:last-child,#p4>fieldset:last-child{grid-column:1/-1}
+}
+@media(min-width:1120px){
+ #t4:checked~#p4{grid-template-columns:repeat(3,minmax(0,1fr))}
+}</style>
 </head><body><h1>&#9200; DigiFrame</h1>
 <div id=strip>connecting&hellip;</div>
 <div id=panban></div>
@@ -51,6 +65,12 @@ button.tu{min-width:48px;margin-left:6px}button.tu.off{background:#23233a;color:
 <div class=pane id=p1>
 <div class=row><button onclick="api('stop')">&#9209; Back to clock</button>
 <button onclick="api('celebrate')">&#127881; Celebration</button></div>
+<fieldset><legend>Focus Timer</legend>
+<div class=row><button onclick="api('timer','s=300')">5m</button>
+<button onclick="api('timer','s=900')">15m</button>
+<button onclick="api('timer','s=1500')">25m</button>
+<button onclick="api('timer','loop=1&w=1500&b=300')">Pomodoro 25/5</button>
+<button class=x onclick="api('timer','s=0')">Stop</button></div></fieldset>
 <fieldset><legend>Send a message</legend>
 <input id=m placeholder="Hello!" style="width:64%">
 <button onclick="api('msg','t='+encodeURIComponent(m.value))">Send</button></fieldset>
@@ -80,8 +100,27 @@ button.tu{min-width:48px;margin-left:6px}button.tu.off{background:#23233a;color:
 <button onclick="amb(4)">&#129514; Lava Lamp</button>
 <button onclick="amb(5)">&#127925; Equalizer</button>
 <button onclick="amb(6)">&#127756; Aurora</button>
+<button onclick="amb(7)">&#128191; Vinyl Spin</button>
+<button onclick="amb(8)">&#127911; Radial Beat</button>
+<button onclick="amb(9)">&#9889; Bass Matrix</button>
+<button onclick="amb(10)">&#12336; Waveform</button>
 <button onclick="api('stop')" class=x>&#9209; Clock</button>
 </div></fieldset>
+<fieldset><legend>&#128257; Playlist Carousel &amp; QR Codes</legend>
+<div class=row><input id=plsp value="clk:45,amb7:20,wx:15,gif:20" style="flex:1">
+<button onclick="api('playlist','on=1&spec='+encodeURIComponent(plsp.value))">&#9654; Start</button>
+<button class=x onclick="api('playlist','on=0')">&#9209;</button></div>
+<div class=st id=plst>tokens: clk:45, amb0..amb10:20, wx:15, gif:20, sticky:15, launch:15</div>
+<div class=row style="margin-top:6px"><button type=button class=x onclick="api('qr','web=1')">Web QR</button>
+<button type=button class=x onclick="api('qr','wifi=1')">WiFi Guest QR</button>
+<input id=qrt placeholder="Custom URL or text" style="flex:1">
+<button type=button onclick="api('qr','t='+encodeURIComponent(qrt.value))">Show QR</button></div></fieldset>
+<fieldset><legend>&#128204; Sticky Note &amp; Habit Streak</legend>
+<div class=row><input id=stkn placeholder="Daily note or reminder" style="flex:1">
+<input id=stks type=number min=0 placeholder="days" style="width:62px">
+<button onclick="api('sticky','t='+encodeURIComponent(stkn.value)+'&st='+(stks.value||0))">Pin</button>
+<button type=button class=x onclick="api('sticky','t='+encodeURIComponent(stkn.value)+'&bump=1')">+1d</button>
+<button type=button class=x onclick="api('sticky','clr=1')">Clr</button></div></fieldset>
 <fieldset><legend>&#127918; Arcade Games &amp; Controller</legend>
 <div class=grid2>
 <button onclick="arc(0)">&#128013; Snake</button>
@@ -117,7 +156,14 @@ button.tu{min-width:48px;margin-left:6px}button.tu.off{background:#23233a;color:
 <input id=n placeholder="name" style="width:100px">
 <label><input type=checkbox id=p> <span>character pack</span></label>
 <button onclick=up()>Upload</button>
-<div class=st id=gst>.gif only &middot; max 512 KB &middot; 64&times;64 px recommended (up to 128&times;128 auto-scaled)</div></fieldset>
+<div class=st id=gst>.gif only &middot; max 512 KB &middot; 64&times;64 px recommended (up to 128&times;128 auto-scaled)</div>
+<div class=st style="margin-top:6px">Find free 64&times;64 GIFs:
+ <a href="https://www.pixilart.com/gallery" target=_blank style="color:#ffb3de">Pixilart</a> &middot;
+ <a href="https://lospec.com/gallery" target=_blank style="color:#ffb3de">Lospec</a> &middot;
+ <a href="https://opengameart.org" target=_blank style="color:#ffb3de">OpenGameArt</a> &middot;
+ <a href="https://giphy.com/explore/pixel-art" target=_blank style="color:#ffb3de">GIPHY</a> &middot;
+ <a href="https://github.com/hackwithdev/pixelartgifs" target=_blank style="color:#ffb3de">GitHub</a>
+</div></fieldset>
 <fieldset><legend>Random cameo every</legend>
 <input id=iv type=number min=0 value=20 style="width:60px" aria-label="cameo interval"> <span>min (0 = off)</span>
 <button onclick="api('interval','m='+iv.value)">Set</button></fieldset>
@@ -152,12 +198,15 @@ button.tu{min-width:48px;margin-left:6px}button.tu.off{background:#23233a;color:
 </div>
 <div class=st id=mtst>Use when running without WiFi / internet NTP</div></fieldset>
 <fieldset><legend>Weather location</legend>
+<div class=row><input id=cityq placeholder="Search city (e.g. Thunder Bay, Austin)" style="flex:1">
+<button type=button onclick="findCity()">&#128269; Find City</button></div>
+<ul id=cityr style="margin-bottom:6px"></ul>
 <input id=la placeholder="latitude" style="width:28%">
 <input id=lo placeholder="longitude" style="width:28%">
 <button onclick="api('loc','la='+encodeURIComponent(la.value)+'&lo='+encodeURIComponent(lo.value))">Save</button>
 <div class=row><button type=button class=x onclick="autoLoc()">&#128205; Auto-detect from WiFi</button>
 <span class=st id=locst></span></div>
-<div class=st>decimal degrees, e.g. 12.97 / 77.59 &mdash; or auto-detect from WiFi IP</div></fieldset>
+<div class=st id=citycur>type a city name above (great on mobile hotspots) or enter decimal lat/lon</div></fieldset>
 <fieldset><legend>WiFi</legend>
 <ul id=wl></ul>
 <div class=row><button type=button class=x onclick="scanWifi()">&#128268; Scan 2.4 GHz networks</button>
@@ -242,20 +291,44 @@ the old wiring after 10 minutes or a power cycle.</div>
 <div class=row><button class=x onclick="panFill(PAN.defaults)">DigiFrame default</button>
 <button onclick=panTry()>Test these settings</button></div>
 </details><div class=st id=pst></div></fieldset>
-<fieldset><legend>Firmware</legend>
+<fieldset><legend>Automations &amp; Gift Greeting</legend>
+<div class=row><label><input type=checkbox id=dnde> Do Not Disturb (quiet notif cards)</label></div>
+<div class=row><label>From <input id=dnds type=number min=0 max=23 style="width:46px">h</label>
+<label>To <input id=dnde2 type=number min=0 max=23 style="width:46px">h</label></div>
+<div class=row><label>Evening Scene <select id=eves>
+<option value=-1>Off</option><option value=0>Matrix</option><option value=1>Starfield</option>
+<option value=2>Plasma</option><option value=3>Fire</option><option value=4>Lava Lamp</option>
+<option value=5>Equalizer</option><option value=6>Aurora</option></select></label>
+<label>at <input id=eveh type=number min=0 max=23 style="width:46px">h</label></div>
+<div class=row><label><input type=checkbox id=mbfe> Morning weather card at</label>
+<input id=mbfh type=number min=0 max=23 style="width:46px">h</div>
+<div class=row><input id=gw placeholder="First-boot welcome greeting (optional)" style="width:72%">
+<button onclick="saveSched(true)">Save</button></div>
+<div class=row style="margin-top:6px"><label><input type=checkbox id=rcka> Rocket launch alert</label>
+<label><input type=checkbox id=flta> Flight overhead alert (5nm)</label>
+<button type=button class=x onclick="api('space','rocket='+(rcka.checked?1:0)+'&flight='+(flta.checked?1:0))">Save Trackers</button></div>
+<div class=st id=lnchst></div>
+<div class=st id=schst></div></fieldset>
+<fieldset><legend>Firmware, Backup &amp; Reset</legend>
 <div class=st><span>running</span> <b id=fwv>&hellip;</b></div>
 <div style="margin-top:8px">
 <input type=file id=fw accept=.bin aria-label="firmware image"><br>
 <button onclick=ota()>&#9889; Upload &amp; flash</button>
 <div class=st id=ost>DigiFrame.ino.bin (app image) &mdash; frame reboots when done</div>
-</div></fieldset>
+</div>
+<hr style="border:0;border-top:1px solid #2a2a3d;margin:10px 0">
+<div class=row><button type=button class=x onclick="dlBackup()">&#128190; Export Backup JSON</button>
+<input type=file id=bkf accept=".json,application/json" style="flex:1">
+<button type=button class=x onclick="upBackup()">Restore</button></div>
+<div class=row style="margin-top:6px"><button type=button onclick="factoryReset()" style="background:#8a1f32">Factory Reset Frame</button>
+<span class=st id=frst>Wipes WiFi, GIFs, badges &amp; settings back to QR setup</span></div></fieldset>
 <fieldset><legend>Logs (live)</legend>
 <pre id=log style="background:#0a0a12;padding:8px;border-radius:6px;max-height:220px;overflow:auto;font-size:11px;white-space:pre-wrap;margin:0"></pre>
 <button onclick="loadLogs()">&#8635; Refresh</button></fieldset>
 </div>
 <script>
 let CFG={};
-const MODES=['setup','clock','message','GIF','celebration','test','wiring test','cast','card','arcade','ambient'];
+const MODES=['setup','clock','message','GIF','celebration','test','wiring test','cast','card','arcade','ambient','QR code'];
 function esc(s){return String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))}
 async function api(ep,body){await fetch('/api/'+ep,{method:'POST',
  headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body||''});load();loadLogs();loadCfg();loadEv();loadNets()}
@@ -279,6 +352,21 @@ async function autoLoc(){
   if(!r.ok)throw new Error('HTTP '+r.status);
   setTimeout(()=>{loadCfg();loadLogs();locst.textContent='Updated from WiFi'},1800);
  }catch(e){locst.textContent='Auto-detect failed'}
+}
+async function findCity(){
+ const q=cityq.value.trim();if(!q){locst.textContent='Type a city name first';return}
+ locst.textContent='Searching '+q+'...';cityr.innerHTML='';
+ try{
+  const r=await fetch('/api/city?q='+encodeURIComponent(q));
+  const j=await r.json();
+  cityr.innerHTML=j.length?j.map(c=>`<li class=sp style="cursor:pointer" onclick="pickCity('${c.lat}','${c.lon}',this.dataset.n)" data-n="${esc(c.label)}"><span class=g>${esc(c.label)}</span><span class=st>${c.lat}, ${c.lon}</span></li>`).join(''):'<li class=st>No matching city found</li>';
+  locst.textContent=j.length?'Tap a city to save location':'No match';
+ }catch(e){locst.textContent='City lookup failed (needs internet)'}
+}
+async function pickCity(laV,loV,nm){
+ la.value=laV;lo.value=loV;cityr.innerHTML='';
+ await api('loc','la='+encodeURIComponent(laV)+'&lo='+encodeURIComponent(loV)+'&city='+encodeURIComponent(nm));
+ locst.textContent='Saved: '+nm;
 }
 async function scanWifi(){
  wscst.textContent='Scanning...';
@@ -355,6 +443,25 @@ function saveFeeds(){
  api('feeds','tw='+encodeURIComponent(ftw.value)+'&yt='+encodeURIComponent(fyt.value)+'&rss='+encodeURIComponent(frs.value));
  fdst.textContent='Feeds saved';
 }
+function saveSched(resGift){
+ api('schedule','dnd='+(dnde.checked?1:0)+'&ds='+(dnds.value||23)+'&de='+(dnde2.value||7)
+  +'&es='+eves.value+'&eh='+(eveh.value||20)+'&mb='+(mbfe.checked?1:0)+'&mh='+(mbfh.value||8)
+  +'&gw='+encodeURIComponent(gw.value)+'&gr='+(resGift&&gw.value.trim()?1:0));
+ schst.textContent='Schedule saved';
+}
+function dlBackup(){location.href='/api/backup'}
+async function upBackup(){
+ const file=bkf.files&&bkf.files.item(0);if(!file){frst.textContent='Pick a .json backup first';return}
+ const txt=await file.text();
+ const r=await fetch('/api/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:txt});
+ frst.textContent=r.ok?'Backup restored':'Restore failed';loadCfg();loadEv();
+}
+async function factoryReset(){
+ if(!confirm('Factory Reset DigiFrame? This erases WiFi, GIFs, badges, events, and all settings, then reboots to the QR setup screen.'))return;
+ frst.textContent='Resetting...';
+ await fetch('/api/factoryreset',{method:'POST'});
+ frst.textContent='Resetting frame — look for the QR setup screen';
+}
 async function sendNotif(){
  if(!nid.value.trim()&&!ntxm.value.trim())return;
  await api('notif','id='+encodeURIComponent(nid.value)+'&s='+encodeURIComponent(nid.value)+'&t='+encodeURIComponent(ntxm.value)+'&bar='+(nbaro.checked?1:0));
@@ -412,6 +519,22 @@ async function loadCfg(){try{let r=await fetch('/api/config'),j=await r.json();
  if(j.twitch!=null&&document.activeElement!==ftw)ftw.value=j.twitch;
  if(j.yt!=null&&document.activeElement!==fyt)fyt.value=j.yt;
  if(j.rss!=null&&document.activeElement!==frs)frs.value=j.rss;
+ if(j.dndEn!=null&&document.activeElement!==dnde)dnde.checked=!!j.dndEn;
+ if(j.dndSt!=null&&document.activeElement!==dnds)dnds.value=j.dndSt;
+ if(j.dndEnd!=null&&document.activeElement!==dnde2)dnde2.value=j.dndEnd;
+ if(j.eveScene!=null&&document.activeElement!==eves)eves.value=j.eveScene;
+ if(j.eveHr!=null&&document.activeElement!==eveh)eveh.value=j.eveHr;
+ if(j.mornEn!=null&&document.activeElement!==mbfe)mbfe.checked=!!j.mornEn;
+ if(j.mornHr!=null&&document.activeElement!==mbfh)mbfh.value=j.mornHr;
+ if(j.giftMsg!=null&&document.activeElement!==gw)gw.value=j.giftMsg;
+ if(j.city)citycur.textContent='Saved city: '+j.city+' ('+j.lat+', '+j.lon+')';
+ if(j.plSpec&&document.activeElement!==plsp)plsp.value=j.plSpec;
+ plst.textContent=j.plOn?'Playlist running':'Playlist idle (tokens: clk:45, amb7:20, wx:15, gif:20)';
+ if(j.sticky!=null&&document.activeElement!==stkn)stkn.value=j.sticky;
+ if(j.streak!=null&&document.activeElement!==stks)stks.value=j.streak;
+ if(j.rocket!=null&&document.activeElement!==rcka)rcka.checked=!!j.rocket;
+ if(j.flight!=null&&document.activeElement!==flta)flta.checked=!!j.flight;
+ lnchst.textContent=j.launch?'Next launch: '+j.launch:'';
  ncnt.textContent=j.notifCnt?'('+j.notifCnt+' active)':'';
  j.wifiTxt=wifiTxt(j);
  wst.textContent='WiFi: '+j.wifiTxt;ORI=j.orient||0;showOri();showTU(j.tempF);showCK(j.h24);
@@ -509,13 +632,14 @@ setInterval(loadCfg,5000);
 
 const char CAST_HTML[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>DigiFrame Cast</title>
-<style>body{font-family:system-ui;background:#141420;color:#eee;max-width:420px;margin:24px auto;text-align:center;padding:12px}
+<style>*{box-sizing:border-box}body{font-family:system-ui;background:#141420;color:#eee;max-width:440px;margin:24px auto;text-align:center;padding:12px}
 button{border-radius:8px;border:0;background:#ff5078;color:#fff;padding:10px 14px;margin:6px;cursor:pointer;font-weight:600}
-.seg{display:inline-flex;background:#222336;border-radius:8px;padding:3px;gap:3px;margin:6px 0}
+.seg{display:inline-flex;flex-wrap:wrap;justify-content:center;background:#222336;border-radius:8px;padding:3px;gap:3px;margin:6px 4px}
 .seg button{background:transparent;color:#aab;padding:6px 10px;margin:0;font-size:12px;border-radius:6px}
 .seg button.on{background:#ff5078;color:#fff}
 canvas{border:2px solid #333;border-radius:8px;width:192px;height:192px;image-rendering:pixelated;margin:12px auto;display:block}
 .note{font-size:12px;color:#9aa;margin-top:12px;line-height:1.4}
+@media(min-width:760px){body{max-width:720px;padding:24px}canvas{width:256px;height:256px}}
 </style></head><body>
 <h2>&#128250; DigiFrame YouTube / Tab Cast</h2>
 <button onclick="go()">&#9654; Pick Tab / Window &amp; Cast</button>
@@ -578,7 +702,7 @@ async function tick(){
   }catch(e){}
   busy=false;
  }
- if(s)tm=setTimeout(tick,Math.max(1,20-(performance.now()-t0)));
+ if(s)tm=setTimeout(tick,0);
 }
 </script></body></html>)HTML";
 String uploadErr = "";
@@ -694,12 +818,61 @@ void setupWeb() {
   });
   web.on("/api/cast", HTTP_POST, []() {
     String raw = web.arg("plain");
+    web.client().setNoDelay(true);
     if (raw.length() >= PANEL_W * PANEL_H * 2) {
+      if (web.hasArg("t")) {
+        castTicker = web.arg("t");
+        castTickerEndsAt = millis() + 300000UL;
+      }
+      if (web.hasArg("p")) castMediaProg = (uint8_t)constrain(web.arg("p").toInt(), 0, 100);
       castSetFrame565((const uint8_t *)raw.c_str(), raw.length(), false);
       web.send(200, "text/plain", "ok");
     } else {
       web.send(400, "text/plain", "need 8192 bytes RGB565");
     }
+  });
+  web.on("/api/media", HTTP_POST, []() {
+    String title = web.arg("t"), sub = web.arg("s");
+    int prog = web.hasArg("p") ? constrain(web.arg("p").toInt(), 0, 100) : 0;
+    if (mode == MODE_CAST && title.length()) {
+      castTicker = sub.length() ? (sub + " - " + title) : title;
+      castTickerEndsAt = millis() + 300000UL;
+      castMediaProg = (uint8_t)prog;
+      castDirty = true;
+    } else if (title.length()) {
+      startCard(title, sub, web.hasArg("i") ? web.arg("i") : "star",
+                web.hasArg("c") ? web.arg("c") : "#1db954", 18);
+    }
+    web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/qr", HTTP_POST, []() {
+    String txt = web.arg("t");
+    if (web.arg("wifi") == "1") {
+      String ssid = numKnownNets ? String(knownNets[0].ssid) : String(AP_SSID);
+      String pass = numKnownNets ? String(knownNets[0].pass) : String(AP_PASS);
+      txt = "WIFI:T:WPA;S:" + qrEscape(ssid) + ";P:" + qrEscape(pass) + ";;";
+    } else if (web.arg("web") == "1" || !txt.length()) {
+      txt = (WiFi.status() == WL_CONNECTED)
+          ? ("http://" + WiFi.localIP().toString())
+          : String("http://192.168.4.1");
+    }
+    startCustomQr(txt);
+    web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/playlist", HTTP_POST, []() {
+    ctlStartPlaylist(web.arg("on") != "0", web.arg("spec"));
+    web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/sticky", HTTP_POST, []() {
+    bool clr = web.arg("clr") == "1";
+    bool bump = web.arg("bump") == "1";
+    int st = web.hasArg("st") ? web.arg("st").toInt() : -1;
+    ctlSetSticky(web.arg("t"), st, bump, clr);
+    web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/space", HTTP_POST, []() {
+    ctlSetSpace(web.arg("rocket") != "0", web.arg("flight") == "1");
+    web.send(200, "text/plain", "ok");
   });
   web.on("/api/logs", HTTP_GET, []() { web.send(200, "text/plain", ctlLogsText()); });
   web.on("/api/tgtest", HTTP_POST, []() { ctlTgTest(); web.send(200, "text/plain", "ok"); });
@@ -730,6 +903,17 @@ void setupWeb() {
   });
   web.on("/api/card", HTTP_POST, []() {
     startCard(web.arg("t"), web.arg("s"), web.arg("i"), web.arg("c"), 0);
+    web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/timer", HTTP_POST, []() {
+    if (web.arg("loop") == "1") {
+      int w = web.hasArg("w") ? web.arg("w").toInt() : 1500;
+      int b = web.hasArg("b") ? web.arg("b").toInt() : 300;
+      ctlStartPomodoro(w, b, true);
+    } else {
+      int sec = web.hasArg("s") ? web.arg("s").toInt() : (web.arg("m").toInt() * 60);
+      ctlStartTimer(sec);
+    }
     web.send(200, "text/plain", "ok");
   });
   web.on("/api/events", HTTP_GET, []() { web.send(200, "application/json", ctlListEventsJson()); });
@@ -819,6 +1003,30 @@ void setupWeb() {
     ctlSetFeeds(cfgNightRed, web.arg("tw"), web.arg("yt"), web.arg("rss"));
     web.send(200, "text/plain", "ok");
   });
+  web.on("/api/schedule", HTTP_POST, []() {
+    ctlSetSchedule(web.arg("dnd") == "1",
+                   web.hasArg("ds") ? web.arg("ds").toInt() : 23,
+                   web.hasArg("de") ? web.arg("de").toInt() : 7,
+                   web.hasArg("es") ? web.arg("es").toInt() : -1,
+                   web.hasArg("eh") ? web.arg("eh").toInt() : 20,
+                   web.arg("mb") == "1",
+                   web.hasArg("mh") ? web.arg("mh").toInt() : 8,
+                   web.arg("gw"),
+                   web.arg("gr") == "1");
+    web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/backup", HTTP_GET, []() {
+    web.sendHeader("Content-Disposition", "attachment; filename=digiframe_backup.json");
+    web.send(200, "application/json", ctlBackupJson());
+  });
+  web.on("/api/restore", HTTP_POST, []() {
+    bool ok = ctlRestoreJson(web.arg("plain"));
+    web.send(ok ? 200 : 400, "text/plain", ok ? "ok" : "bad backup json");
+  });
+  web.on("/api/factoryreset", HTTP_POST, []() {
+    web.send(200, "text/plain", "resetting");
+    tgEnqueue(TGC_FACTORY_RESET);
+  });
   web.on("/api/notifcfg", HTTP_POST, []() {
     ctlSetNotifCfg(web.arg("txt") == "1", web.arg("bar").toInt(),
                    web.hasArg("cast") ? web.arg("cast").toInt() : -1);
@@ -847,8 +1055,53 @@ void setupWeb() {
     web.send(ok ? 200 : 404, "text/plain", ok ? "ok" : "not found");
   });
   web.on("/api/loc", HTTP_POST, []() {
-    if (!ctlSetLoc(web.arg("la"), web.arg("lo"), false)) { web.send(400, "text/plain", "bad lat/lon"); return; }
+    if (web.hasArg("tzSec") && web.arg("tzSec").length()) {
+      tzOffsetSec = web.arg("tzSec").toInt();
+      cfgTzRule[0] = '\0';
+      applyTimezone();
+    }
+    if (!ctlSetLoc(web.arg("la"), web.arg("lo"), false, web.arg("city"))) {
+      web.send(400, "text/plain", "bad lat/lon");
+      return;
+    }
     web.send(200, "text/plain", "ok");
+  });
+  web.on("/api/city", HTTP_GET, []() {
+    String q = web.arg("q"); q.trim();
+    if (!q.length()) { web.send(400, "application/json", "[]"); return; }
+    String enc = "";
+    for (size_t i = 0; i < q.length(); i++) {
+      char c = q[i];
+      if (isalnum((unsigned char)c) || c == '-' || c == '_') enc += c;
+      else if (c == ' ') enc += '+';
+      else { char h[4]; snprintf(h, sizeof(h), "%%%02X", (unsigned char)c); enc += h; }
+    }
+    WiFiClient plain;
+    HTTPClient http;
+    http.setTimeout(5000);
+    String url = "http://geocoding-api.open-meteo.com/v1/search?name=" + enc + "&count=5&language=en&format=json";
+    String out = "[]";
+    if (http.begin(plain, url) && http.GET() == 200) {
+      JsonDocument doc(&psramJsonAlloc);
+      if (deserializeJson(doc, http.getString()) == DeserializationError::Ok) {
+        JsonDocument res(&psramJsonAlloc);
+        JsonArray arr = res.to<JsonArray>();
+        for (JsonObject it : doc["results"].as<JsonArray>()) {
+          JsonObject o = arr.add<JsonObject>();
+          String lbl = String((const char *)(it["name"] | ""));
+          const char *ad = it["admin1"] | "";
+          const char *cc = it["country_code"] | "";
+          if (*ad) lbl += ", " + String(ad);
+          if (*cc) lbl += " (" + String(cc) + ")";
+          o["label"] = lbl;
+          o["lat"] = String(it["latitude"].as<float>(), 4);
+          o["lon"] = String(it["longitude"].as<float>(), 4);
+        }
+        serializeJson(res, out);
+      }
+    }
+    http.end();
+    web.send(200, "application/json", out);
   });
   web.on("/api/autoloc", HTTP_POST, []() {
     cfgAutoLoc = true;

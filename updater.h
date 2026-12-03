@@ -19,6 +19,7 @@ void otaScreen(const String &line) {
 
 void otaQuiesce() {
   uint32_t before = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+  WiFi.setSleep(false);
   httpsStop();
   netQuiesce = true;
   uint32_t t0 = millis();

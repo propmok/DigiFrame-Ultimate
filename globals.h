@@ -92,7 +92,8 @@ enum DisplayMode : uint8_t {
   MODE_CAST,
   MODE_CARD,
   MODE_ARCADE,
-  MODE_AMBIENT
+  MODE_AMBIENT,
+  MODE_QR
 };
 
 enum TgCmd : uint8_t {
@@ -100,7 +101,8 @@ enum TgCmd : uint8_t {
   TGC_CELEBRATE, TGC_BRIGHTNESS, TGC_TEST, TGC_ORIENT, TGC_TEMPUNIT,
   TGC_CLOCK24, TGC_INTERVAL, TGC_ADD_EVENT, TGC_DEL_EVENT,
   TGC_ARCADE, TGC_AMBIENT, TGC_CARD, TGC_CAST_CLEAR, TGC_AUTOLOC,
-  TGC_TWITCH_ALERT, TGC_NOTIF, TGC_NOTIF_CLEAR, TGC_CAST_NOTIF, TGC_REBOOT
+  TGC_TWITCH_ALERT, TGC_NOTIF, TGC_NOTIF_CLEAR, TGC_CAST_NOTIF, TGC_REBOOT,
+  TGC_FACTORY_RESET
 };
 
 struct TgRequest {
@@ -135,6 +137,7 @@ CapturePanel *dma = nullptr;
 AnimatedGIF *gif = nullptr;
 uint16_t *gifCanvas = nullptr;
 uint16_t *castBuf = nullptr;
+uint16_t *castDrawBuf = nullptr;
 volatile bool castPending = false;
 volatile bool castDirty = false;
 portMUX_TYPE castMux = portMUX_INITIALIZER_UNLOCKED;
@@ -170,6 +173,7 @@ uint32_t charEveryMs = 900000UL;
 
 char cfgLat[16] = "48.3809";
 char cfgLon[16] = "-89.2477";
+String cfgCityName = "";
 bool cfgAutoLoc = true;
 volatile bool autoLocNow = false;
 int tzOffsetSec = -18000;
@@ -231,6 +235,10 @@ bool aqiAlerted = false;
 bool nightRedClock = true;
 uint32_t timerEndMs = 0;
 uint32_t timerTotalMs = 0;
+bool pomLoop = false;
+bool pomIsBreak = false;
+uint16_t pomWorkSec = 1500;
+uint16_t pomBreakSec = 300;
 
 String twitchWatch = "";
 String twitchLiveNow = "";
@@ -243,6 +251,10 @@ float wHourly[12] = {NAN};
 bool wHasHourly = false;
 
 bool issAlerted = false;
+bool cfgRocketAlert = true;
+bool cfgFlightAlert = false;
+String nextLaunchTxt = "";
+String lastFlightHex = "";
 String rssFeedUrl = "";
 String rssLastTitle = "";
 
@@ -256,6 +268,31 @@ String cfgYtChannels = "";
 String cfgRssUrl = "";
 bool cfgAuroraAlert = true;
 bool cfgIssAlert = true;
+bool cfgDndEn = false;
+uint8_t cfgDndStart = 23;
+uint8_t cfgDndEnd = 7;
+int8_t cfgEveningScene = -1;
+uint8_t cfgEveningHr = 20;
+bool cfgMorningBriefEn = false;
+uint8_t cfgMorningHr = 8;
+String cfgGiftWelcome = "";
+bool cfgGiftShown = false;
+
+String castTicker = "";
+uint32_t castTickerEndsAt = 0;
+uint8_t castMediaProg = 0;
+
+String stickyNote = "";
+uint16_t stickyStreak = 0;
+
+bool playlistActive = false;
+String cfgPlaylist = "clk:45,amb7:20,wx:15,gif:20";
+uint32_t playlistNextAt = 0;
+uint8_t playlistIdx = 0;
+
+String qrCustomText = "";
+String qrCustomLabel = "";
+bool qrCustomRedraw = false;
 
 int devHour = -1;
 int devWCode = -1;
@@ -379,6 +416,8 @@ void initPsramGlobals() {
   if (!gifCanvas) gifCanvas = (uint16_t *)calloc(PANEL_W * PANEL_H, sizeof(uint16_t));
   castBuf = (uint16_t *)heap_caps_calloc(PANEL_W * PANEL_H, sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (!castBuf) castBuf = (uint16_t *)calloc(PANEL_W * PANEL_H, sizeof(uint16_t));
+  castDrawBuf = (uint16_t *)heap_caps_calloc(PANEL_W * PANEL_H, sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!castDrawBuf) castDrawBuf = (uint16_t *)calloc(PANEL_W * PANEL_H, sizeof(uint16_t));
   logBuf = (char (*)[LOG_LINE_LEN])heap_caps_calloc(LOG_LINES, LOG_LINE_LEN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (!logBuf) logBuf = (char (*)[LOG_LINE_LEN])calloc(LOG_LINES, LOG_LINE_LEN);
 }

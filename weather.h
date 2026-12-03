@@ -316,9 +316,87 @@ bool fetchAutoLocation() {
   return ok;
 }
 
+void checkRocketLaunch() {
+  if (!cfgRocketAlert && nextLaunchTxt.length() > 0) return;
+  WiFiClientSecure c;
+  c.setInsecure();
+  HTTPClient http;
+  http.setTimeout(8000);
+  http.setReuse(false);
+  if (http.begin(c, "https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=1&mode=list") && http.GET() == 200) {
+    JsonDocument doc(&psramJsonAlloc);
+    if (deserializeJson(doc, http.getString()) == DeserializationError::Ok) {
+      JsonObject first = doc["results"][0];
+      const char *nm = first["name"] | "";
+      const char *net = first["net"] | "";
+      if (*nm && *net) {
+        int Y = 0, M = 0, D = 0, hh = 0, mm = 0, ss = 0;
+        if (sscanf(net, "%d-%d-%dT%d:%d:%d", &Y, &M, &D, &hh, &mm, &ss) == 6) {
+          struct tm lt = {};
+          lt.tm_year = Y - 1900; lt.tm_mon = M - 1; lt.tm_mday = D;
+          lt.tm_hour = hh; lt.tm_min = mm; lt.tm_sec = ss;
+          // Convert UTC struct tm manually to epoch
+          int yr = Y;
+          int mon = M;
+          if (mon <= 2) { yr--; mon += 12; }
+          long days = 365L * yr + yr / 4 - yr / 100 + yr / 400 + (153L * (mon - 3) + 2) / 5 + D - 719469L;
+          time_t launchEp = (time_t)days * 86400L + hh * 3600L + mm * 60L + ss;
+          time_t nowEp = time(nullptr);
+          long diffMin = (long)((launchEp - nowEp) / 60L);
+          String shortNm = String(nm);
+          int bar = shortNm.indexOf('|');
+          if (bar > 0) shortNm = shortNm.substring(bar + 1);
+          shortNm.trim();
+          if (shortNm.length() > 26) shortNm = shortNm.substring(0, 26);
+          if (diffMin >= -10 && diffMin <= 1440) {
+            nextLaunchTxt = shortNm + " T-" + String(max(0L, diffMin)) + "m";
+          } else {
+            nextLaunchTxt = shortNm + " " + String(net).substring(5, 16);
+          }
+          static String lastLaunchAlert = "";
+          if (cfgRocketAlert && diffMin >= 0 && diffMin <= 45 && lastLaunchAlert != String(net)) {
+            lastLaunchAlert = String(net);
+            tgEnqueueCard("ROCKET T-" + String(diffMin) + "m", shortNm, "bolt", "#ff8c32", 16000);
+          }
+        }
+      }
+    }
+  }
+  http.end();
+}
+
+void checkFlightOverhead() {
+  if (!cfgFlightAlert) return;
+  WiFiClientSecure c;
+  c.setInsecure();
+  HTTPClient http;
+  http.setTimeout(7000);
+  http.setReuse(false);
+  String url = String("https://api.adsb.lol/v2/lat/") + cfgLat + "/lon/" + cfgLon + "/dist/5";
+  if (http.begin(c, url) && http.GET() == 200) {
+    JsonDocument doc(&psramJsonAlloc);
+    if (deserializeJson(doc, http.getString()) == DeserializationError::Ok) {
+      JsonArray ac = doc["ac"];
+      if (ac.size() > 0) {
+        JsonObject p = ac[0];
+        String cs = String((const char *)(p["flight"] | p["hex"] | "PLANE"));
+        cs.trim();
+        String hex = String((const char *)(p["hex"] | ""));
+        int alt = p["alt_baro"] | 0;
+        if (cs.length() && hex != lastFlightHex) {
+          lastFlightHex = hex;
+          String sub = cs + (alt > 0 ? (" " + String(alt) + "ft") : "");
+          tgEnqueueCard("FLIGHT OVERHEAD", sub, "star", "#38c8ff", 14000);
+        }
+      }
+    }
+  }
+  http.end();
+}
+
 void weatherTask(void *pv) {
   (void)pv;
-  uint32_t lastWeather = 0, lastMedia = 0, lastIss = 0, lastAutoLocTry = 0;
+  uint32_t lastWeather = 0, lastMedia = 0, lastIss = 0, lastAutoLocTry = 0, lastRocket = 0, lastFlight = 0;
   bool autoLocDone = false;
   for (;;) {
     if (!netQuiesce && mode != MODE_CAST && WiFi.status() == WL_CONNECTED) {
@@ -345,6 +423,16 @@ void weatherTask(void *pv) {
       if (!lastIss || (ms - lastIss >= 120000UL)) {
         weatherIdle = false; lastIss = ms;
         checkIssOverhead();
+        weatherIdle = true;
+      }
+      if (!lastRocket || (ms - lastRocket >= 1800000UL)) {
+        weatherIdle = false; lastRocket = ms;
+        checkRocketLaunch();
+        weatherIdle = true;
+      }
+      if (cfgFlightAlert && (!lastFlight || (ms - lastFlight >= 60000UL))) {
+        weatherIdle = false; lastFlight = ms;
+        checkFlightOverhead();
         weatherIdle = true;
       }
     } else {

@@ -1,0 +1,6 @@
+[
+    {
+        "merged": "com.digiframe.tvcast.tv-debug-32:/drawable_tv_banner.xml.flat",
+        "source": "com.digiframe.tvcast.tv-main-34:/drawable/tv_banner.xml"
+    }
+]

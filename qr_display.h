@@ -49,16 +49,10 @@ static void qrToPanel(esp_qrcode_handle_t qrcode) {
   }
 }
 
-void renderSetupQR() {
-  String txt = (WiFi.softAPgetStationNum() > 0)
-                 ? String("http://192.168.4.1")
-                 : "WIFI:T:WPA;S:" + qrEscape(AP_SSID) + ";P:" + qrEscape(AP_PASS) + ";;";
-  if (txt == qrLastText) return;          // static image — redraw only on change
-  qrLastText = txt;
-
+static void qrRenderText(const String &txt) {
   esp_qrcode_config_t cfg = {
     .display_func       = qrToPanel,
-    .max_qrcode_version = 6,              // up to 41x41 -> 41 px at 1x (fits the URL)
+    .max_qrcode_version = 6,              // up to 41x41 -> 41 px at 1x (fits URLs & Wi-Fi QR)
     .qrcode_ecc_level   = ESP_QRCODE_ECC_LOW,
   };
   if (esp_qrcode_generate(&cfg, txt.c_str()) != ESP_OK) {
@@ -66,4 +60,30 @@ void renderSetupQR() {
     return;
   }
   logLine("QR shown: " + txt);
+}
+
+void renderSetupQR() {
+  String txt = (WiFi.softAPgetStationNum() > 0)
+                 ? String("http://192.168.4.1")
+                 : "WIFI:T:WPA;S:" + qrEscape(AP_SSID) + ";P:" + qrEscape(AP_PASS) + ";;";
+  if (txt == qrLastText) return;          // static image — redraw only on change
+  qrLastText = txt;
+  qrRenderText(txt);
+}
+
+void startCustomQr(const String &txt, const String &label = "") {
+  if (!txt.length()) return;
+  closeGif();
+  cardReturnCast = false;
+  qrCustomText = txt;
+  qrCustomLabel = label;
+  qrCustomRedraw = true;
+  mode = MODE_QR;
+}
+
+void renderCustomQR() {
+  if (!qrCustomRedraw || !qrCustomText.length() || !dma) return;
+  qrCustomRedraw = false;
+  qrLastText = "";
+  qrRenderText(qrCustomText);
 }

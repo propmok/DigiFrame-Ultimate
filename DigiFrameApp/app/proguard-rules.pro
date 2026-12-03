@@ -1,0 +1,1 @@
+# DigiFrame Companion ProGuard rules

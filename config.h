@@ -115,3 +115,15 @@
 #define PANEL_I2S_HZ       HUB75_I2S_CFG::HZ_16M
 #define PANEL_CLK20M       false
 #define PANEL_MIN_REFRESH  400   // Hz target (~411 Hz actual @ 16MHz, minimizes peripheral scan lines)
+
+/* ---- Wi-Fi UDP Live EQ & High-FPS Video Cast Streams ---- */
+#define EQ_UDP_PORT   4210
+#define CAST_UDP_PORT 4211
+
+/* ---- Optional Future Hardware Add-Ons (disabled = -1; set GPIO to enable) ---- */
+#define HW_BTN_PIN         -1    // Tactile/touch button on spare GPIO (INPUT_PULLUP, active LOW)
+#define HW_LDR_PIN         -1    // Analog LDR / photoresistor ADC pin (0..4095)
+#define HW_BH1750_SDA      -1    // I2C BH1750 ambient light sensor SDA
+#define HW_BH1750_SCL      -1    // I2C BH1750 ambient light sensor SCL
+#define HW_BTN_DEBOUNCE_MS 45
+#define HW_LUX_AUTO_DIM    false // Auto-scale display brightness from ambient light sensor

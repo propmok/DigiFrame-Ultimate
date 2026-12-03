@@ -1,0 +1,19 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.digiframe.companion.app-mergeDebugResources-30:/values-v30/values-v30.xml",
+            "map": [
+                {
+                    "source": "C:\\Users\\A\\.gradle\\caches\\9.6.0\\transforms\\efb2311b560f1efd6f90557fb9dd238c\\transformed\\material3\\res\\values-v30\\values-v30.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "72",
+                        "endOffsets": "123"
+                    }
+                }
+            ]
+        }
+    ]
+}

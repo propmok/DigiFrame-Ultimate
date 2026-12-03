@@ -1,7 +1,7 @@
 {
     "version":            "1.3",
     "project_name":       "digiframe",
-    "project_version":    "8c1c67c-dirty",
+    "project_version":    "5310fd5-dirty",
     "project_path":       "C:/Users/A/Documents/Arduino/DigiFrame/pio_espidf",
     "idf_path":           "C:/Users/A/.platformio/packages/framework-espidf",
     "build_dir":          "C:/Users/A/Documents/Arduino/DigiFrame/pio_espidf/.pio/build/arduino_nano_esp32",

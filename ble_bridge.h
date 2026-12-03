@@ -86,6 +86,19 @@ void processBleCmd(String cmd) {
   } else if (cmd == "CELEBRATE") {
     ctlCelebrate();
     bleReply("OK:CELEBRATE");
+  } else if (cmd.startsWith("TMR:")) {
+    ctlStartTimer(cmd.substring(4).toInt());
+    bleReply("OK:TMR");
+  } else if (cmd.startsWith("POM:")) {
+    // POM:workSec,breakSec,loop(0|1)
+    String rem = cmd.substring(4);
+    int c1 = rem.indexOf(',');
+    int c2 = (c1 >= 0) ? rem.indexOf(',', c1 + 1) : -1;
+    int w = (c1 >= 0) ? rem.substring(0, c1).toInt() : rem.toInt();
+    int b = (c1 >= 0) ? ((c2 >= 0) ? rem.substring(c1 + 1, c2).toInt() : rem.substring(c1 + 1).toInt()) : 300;
+    bool lp = (c2 >= 0) ? (rem.substring(c2 + 1).toInt() != 0) : true;
+    ctlStartPomodoro(w, b, lp);
+    bleReply("OK:POM");
   } else if (cmd.startsWith("MSG:")) {
     ctlSendMsg(cmd.substring(4), false);
     bleReply("OK:MSG");
@@ -190,6 +203,49 @@ void processBleCmd(String cmd) {
     } else {
       bleReply("ERR:LAYOUT");
     }
+  } else if (cmd == "FACTORYRESET") {
+    bleReply("OK:FACTORYRESET");
+    tgEnqueue(TGC_FACTORY_RESET);
+  } else if (cmd.startsWith("SCHED:")) {
+    // SCHED:dndEn,dndSt,dndEnd,eveScene,eveHr,mornEn,mornHr
+    String p[7];
+    String rem = cmd.substring(6);
+    int idx = 0;
+    while (idx < 7) {
+      int cm = rem.indexOf(',');
+      if (cm < 0) { p[idx++] = rem; break; }
+      p[idx++] = rem.substring(0, cm);
+      rem = rem.substring(cm + 1);
+    }
+    if (idx >= 5) {
+      ctlSetSchedule(p[0].toInt() != 0, p[1].toInt(), p[2].toInt(),
+                     p[3].toInt(), p[4].toInt(),
+                     idx > 5 ? p[5].toInt() != 0 : cfgMorningBriefEn,
+                     idx > 6 ? p[6].toInt() : cfgMorningHr);
+      bleReply("OK:SCHED");
+    } else {
+      bleReply("ERR:SCHED");
+    }
+  } else if (cmd.startsWith("QR:")) {
+    startCustomQr(cmd.substring(3));
+    bleReply("OK:QR");
+  } else if (cmd.startsWith("PL:")) {
+    String arg = cmd.substring(3);
+    int col = arg.indexOf(':');
+    bool on = (col >= 0 ? arg.substring(0, col) : arg).toInt() != 0;
+    String spec = (col >= 0) ? arg.substring(col + 1) : "";
+    ctlStartPlaylist(on, spec);
+    bleReply("OK:PL");
+  } else if (cmd.startsWith("STICKY:")) {
+    String arg = cmd.substring(7);
+    int bar = arg.indexOf('|');
+    if (bar >= 0) {
+      int st = arg.substring(0, bar).toInt();
+      ctlSetSticky(arg.substring(bar + 1), st, false, false);
+    } else {
+      ctlSetSticky(arg, -1, false, false);
+    }
+    bleReply("OK:STICKY");
   } else {
     bleReply("ERR:UNKNOWN");
   }

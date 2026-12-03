@@ -1,0 +1,4 @@
+com.digiframe.tvcast
+drawable tv_banner
+string app_name
+style Theme_DigiFrameTv

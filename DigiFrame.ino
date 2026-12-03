@@ -1,5 +1,6 @@
 /* DigiFrame — Arduino Nano ESP32 / ESP32-S3 64x64 HUB75 clock, weather, GIFs & web portal */
 #include <WiFi.h>
+#include <WiFiUdp.h>
 #include <WebServer.h>
 #include <DNSServer.h>
 #include <Preferences.h>
@@ -39,6 +40,88 @@
 #include "web_portal.h"
 #include "tls_cert.h"
 #include "ble_bridge.h"
+#include "hw_addons.h"
+
+static WiFiUDP eqUdp;
+static bool eqUdpStarted = false;
+static WiFiUDP castUdp;
+static bool castUdpStarted = false;
+
+static void loopUdpEq() {
+  if (!eqUdpStarted && WiFi.status() == WL_CONNECTED) {
+    eqUdpStarted = eqUdp.begin(EQ_UDP_PORT);
+  }
+  if (!eqUdpStarted) return;
+  int pktLen = eqUdp.parsePacket();
+  while (pktLen > 0) {
+    uint8_t buf[96];
+    int n = eqUdp.read(buf, min(pktLen, (int)sizeof(buf) - 1));
+    if (n >= 19 && buf[0] == 'E' && buf[1] == 'Q' && buf[2] == ':') {
+      if (n == 19) {
+        for (int i = 0; i < 16; i++) {
+          uint8_t v = buf[3 + i];
+          bleEqBands.at(i) = (v > 64) ? 64 : v;
+        }
+      } else {
+        buf[n] = 0;
+        char *p = (char *)(buf + 3);
+        for (int i = 0; i < 16 && p && *p; i++) {
+          int v = atoi(p);
+          bleEqBands.at(i) = (uint8_t)constrain(v, 0, 64);
+          p = strchr(p, ',');
+          if (p) p++;
+        }
+      }
+      bleEqLastAt = millis();
+    }
+    pktLen = eqUdp.parsePacket();
+  }
+}
+
+static void loopUdpCast() {
+  if (!castUdpStarted && WiFi.status() == WL_CONNECTED) {
+    castUdpStarted = castUdp.begin(CAST_UDP_PORT);
+  }
+  if (!castUdpStarted || !castAlloc()) return;
+  static uint32_t lastUdpDirtyAt = 0;
+  bool gotAny = false;
+  int pktLen = castUdp.parsePacket();
+  int packets = 0;
+  while (pktLen > 0 && packets < 32) {
+    packets++;
+    if (pktLen == 1028) {
+      uint8_t hdr[4];
+      castUdp.read(hdr, 4);
+      if (hdr[0] == 'D' && hdr[1] == 'F' && hdr[3] < 8) {
+        uint8_t strip = hdr[3];
+        uint8_t stripBuf[1024];
+        int got = castUdp.read(stripBuf, 1024);
+        if (got == 1024) {
+          portENTER_CRITICAL(&castMux);
+          memcpy(castBuf + (strip * 512), stripBuf, 1024);
+          portEXIT_CRITICAL(&castMux);
+          castLastAt = millis();
+          gotAny = true;
+          if (strip == 7) {
+            castDirty = true;
+            lastUdpDirtyAt = castLastAt;
+          }
+          if (!(mode == MODE_CARD && cardReturnCast) && mode != MODE_CAST) {
+            closeGif();
+            mode = MODE_CAST;
+          }
+        }
+      }
+    } else {
+      castUdp.flush();
+    }
+    pktLen = castUdp.parsePacket();
+  }
+  if (gotAny && !castDirty && (millis() - lastUdpDirtyAt >= 20UL)) {
+    castDirty = true;
+    lastUdpDirtyAt = millis();
+  }
+}
 
 void setup() {
   Serial.begin(115200);
@@ -121,6 +204,7 @@ void setup() {
 
   setupWeb();
   mqttInit();
+  hwAddonsInit();
 
   xTaskCreatePinnedToCore(tgTask,      "tg",      8192, NULL, 1, &tgTaskHandle,      0);
   xTaskCreatePinnedToCore(weatherTask, "weather", 8192, NULL, 1, &weatherTaskHandle, 0);
@@ -141,6 +225,10 @@ void loop() {
   }
 
   loopBle();
+  loopUdpEq();
+  loopUdpCast();
+  hwAddonsTick(ms);
+  tickPlaylist(ms);
   processTgQueue();
 
   if (castPending) {
@@ -174,15 +262,37 @@ void loop() {
   }
 
   static uint32_t lastSecAt = 0;
+  static int lastEveningDay = -1;
+  static int lastBriefDay = -1;
   if (ms - lastSecAt >= 1000) {
     lastSecAt = ms;
     panelTick();
+    if (!cfgGiftShown && cfgGiftWelcome.length() && !portalActive && mode == MODE_CLOCK) {
+      cfgGiftShown = true;
+      saveConfig();
+      startCard("WELCOME!", cfgGiftWelcome, "heart", "#ff5078", 16);
+    }
     if (getLocalTime(&tmNow, 5)) {
       applyNightBrightness();
       SpecialDay *ev = todaysEvent();
       if (ev && mode == MODE_CLOCK && lastCelebDate != ev->date) {
         lastCelebDate = ev->date;
         startCelebration(ev->type, ev->message);
+      }
+      if (cfgEveningScene >= 0 && tmNow.tm_year > 120 && tmNow.tm_hour == cfgEveningHr &&
+          tmNow.tm_min == 0 && lastEveningDay != tmNow.tm_yday && mode == MODE_CLOCK) {
+        lastEveningDay = tmNow.tm_yday;
+        startAmbient(cfgEveningScene, true);
+      }
+      if (cfgMorningBriefEn && tmNow.tm_year > 120 && tmNow.tm_hour == cfgMorningHr &&
+          tmNow.tm_min == 0 && lastBriefDay != tmNow.tm_yday && mode == MODE_CLOCK &&
+          !(cfgDndEn && isHourInRange(tmNow.tm_hour, cfgDndStart, cfgDndEnd))) {
+        lastBriefDay = tmNow.tm_yday;
+        String sub = "";
+        if (!isnan(wTemp)) sub += String((int)roundf(tempDisp(wTemp))) + tempUnit();
+        if (wAqi >= 0) sub += (sub.length() ? " AQ" : "AQ") + String(wAqi);
+        if (ev && ev->message.length()) sub += (sub.length() ? " " : "") + ev->message;
+        startCard("MORNING", sub.length() ? sub : String("HAVE A GREAT DAY"), "sun", "#ffd65a", 15);
       }
     }
   }
@@ -209,6 +319,9 @@ void loop() {
       break;
     case MODE_SETUP:
       renderSetupQR();
+      break;
+    case MODE_QR:
+      renderCustomQR();
       break;
     case MODE_PANELTEST:
       if (frameDue) { renderPanelTest(); panelPresent(); }

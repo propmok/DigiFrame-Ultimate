@@ -1,5 +1,8 @@
 /* DigiFrame — unified control surface (HTTP, Telegram, MQTT) */
 #pragma once
+#if __has_include(<esp_wifi.h>)
+#include <esp_wifi.h>
+#endif
 
 void startCast();
 void startCard(const String &title, const String &sub, const String &icon, const String &hexCol, uint32_t sec);
@@ -83,6 +86,10 @@ void ctlSendMsg(const String &txt, bool pinned) {
 }
 
 void ctlStop() {
+  playlistActive = false;
+  castTicker = "";
+  castTickerEndsAt = 0;
+  castMediaProg = 0;
   alertGifActive = false;
   cardReturnCast = false;
   cardNotifCount = 0;
@@ -95,6 +102,33 @@ void ctlStop() {
 
 void ctlCelebrate() {
   startCelebration("custom", "");
+}
+
+void ctlStartTimer(int sec) {
+  pomLoop = false;
+  pomIsBreak = false;
+  if (sec <= 0) {
+    timerEndMs = 0;
+    timerTotalMs = 0;
+    logLine("Timer cleared");
+    return;
+  }
+  timerTotalMs = (uint32_t)constrain(sec, 1, 86400) * 1000UL;
+  timerEndMs   = millis() + timerTotalMs;
+  ctlStop();
+  logLine("Timer: " + String(sec) + "s");
+}
+
+void ctlStartPomodoro(int workSec, int breakSec, bool loopOn) {
+  if (!loopOn || workSec <= 0) { ctlStartTimer(workSec); return; }
+  pomWorkSec   = (uint16_t)constrain(workSec, 10, 7200);
+  pomBreakSec  = (uint16_t)constrain(breakSec, 10, 3600);
+  pomLoop      = true;
+  pomIsBreak   = false;
+  timerTotalMs = (uint32_t)pomWorkSec * 1000UL;
+  timerEndMs   = millis() + timerTotalMs;
+  ctlStop();
+  logLine("Pomodoro loop: " + String(pomWorkSec / 60) + "m / " + String(pomBreakSec / 60) + "m");
 }
 
 bool ctlSetDeviceName(const String &nm) {
@@ -117,6 +151,132 @@ void ctlSetFeeds(bool nightRed, const String &tw, const String &yt, const String
   cfgYtChannels  = yt; cfgYtChannels.trim();
   cfgRssUrl      = rss; cfgRssUrl.trim();
   saveConfig();
+}
+
+void ctlSetSchedule(bool dndEn, int dndSt, int dndEnd, int eveScene, int eveHr,
+                    bool mornEn, int mornHr, const String &giftMsg = "", bool resetGiftShown = false) {
+  cfgDndEn          = dndEn;
+  cfgDndStart       = (uint8_t)constrain(dndSt, 0, 23);
+  cfgDndEnd         = (uint8_t)constrain(dndEnd, 0, 23);
+  cfgEveningScene   = (int8_t)constrain(eveScene, -1, 6);
+  cfgEveningHr      = (uint8_t)constrain(eveHr, 0, 23);
+  cfgMorningBriefEn = mornEn;
+  cfgMorningHr      = (uint8_t)constrain(mornHr, 0, 23);
+  if (giftMsg.length() || resetGiftShown) {
+    String g = giftMsg;
+    g.trim();
+    if (g.length() > 48) g = g.substring(0, 48);
+    cfgGiftWelcome = g;
+  }
+  if (resetGiftShown) cfgGiftShown = false;
+  saveConfig();
+}
+
+void ctlFactoryReset() {
+  logLine("FACTORY RESET starting...");
+  netQuiesce = true;
+  closeGif();
+  httpsStop();
+  if (dma) {
+    dma->fillScreen(0);
+    dma->setTextSize(1);
+    dma->setTextColor(RGB565(255, 80, 120));
+    dma->setCursor(8, 22);
+    dma->print("FACTORY");
+    dma->setCursor(8, 34);
+    dma->print("RESET...");
+    panelPresent();
+  }
+  delay(300);
+  LittleFS.format();
+  WiFi.disconnect(true, true);
+#if __has_include(<esp_wifi.h>)
+  esp_wifi_restore();
+#endif
+  delay(200);
+  ESP.restart();
+}
+
+String ctlBackupJson() {
+  JsonDocument doc(&psramJsonAlloc);
+  if (LittleFS.exists("/config.json")) {
+    File f = LittleFS.open("/config.json", "r");
+    if (f) {
+      JsonDocument cd(&psramJsonAlloc);
+      if (deserializeJson(cd, f) == DeserializationError::Ok) {
+        cd.remove("pass");
+        cd.remove("tgToken");
+        cd.remove("mqttPass");
+        doc["config"] = cd.as<JsonVariantConst>();
+      }
+      f.close();
+    }
+  }
+  JsonArray evArr = doc["events"].to<JsonArray>();
+  for (int i = 0; i < numEvents; i++) {
+    JsonObject o = evArr.add<JsonObject>();
+    o["date"]    = events[i].date;
+    o["type"]    = events[i].type;
+    o["message"] = events[i].message;
+  }
+  String out; serializeJson(doc, out);
+  return out;
+}
+
+bool ctlRestoreJson(const String &body) {
+  JsonDocument doc(&psramJsonAlloc);
+  if (deserializeJson(doc, body) != DeserializationError::Ok) return false;
+  if (doc["config"].is<JsonObjectConst>()) {
+    JsonObjectConst d = doc["config"];
+    if (d["devName"].is<const char*>())   cfgDeviceName     = d["devName"].as<String>();
+    if (d["charMin"].is<int>())           charEveryMs       = (uint32_t)max(0, d["charMin"].as<int>()) * 60000UL;
+    if (d["bright"].is<int>())            userBrightness    = constrain(d["bright"].as<int>(), 1, 255);
+    if (d["orient"].is<int>())            cfgOrient         = constrain(d["orient"].as<int>(), 0, 3);
+    if (d["tempF"].is<bool>())            cfgTempF          = d["tempF"].as<bool>();
+    if (d["h24"].is<bool>())              cfg24h            = d["h24"].as<bool>();
+    if (d["nightRed"].is<bool>())         cfgNightRed       = d["nightRed"].as<bool>();
+    if (d["nightDim"].is<bool>())         cfgNightDim       = d["nightDim"].as<bool>();
+    if (d["nightSt"].is<int>())           cfgNightStartHr   = constrain(d["nightSt"].as<int>(), 0, 23);
+    if (d["nightEn"].is<int>())           cfgNightEndHr     = constrain(d["nightEn"].as<int>(), 0, 23);
+    if (d["nightBri"].is<int>())          cfgNightBright    = constrain(d["nightBri"].as<int>(), 1, 255);
+    if (d["clkStyle"].is<int>())          cfgClockStyle     = (uint8_t)constrain(d["clkStyle"].as<int>(), 0, 3);
+    if (d["showSec"].is<bool>())          cfgShowSecBar     = d["showSec"].as<bool>();
+    if (d["showPart"].is<bool>())         cfgShowParticles  = d["showPart"].as<bool>();
+    if (d["showSpk"].is<bool>())          cfgShowSpark      = d["showSpk"].as<bool>();
+    if (d["showAqi"].is<bool>())          cfgShowAqiRot     = d["showAqi"].as<bool>();
+    if (d["cTime"].is<const char*>())     strlcpy(cfgTimeHex, d["cTime"], sizeof(cfgTimeHex));
+    if (d["cDate"].is<const char*>())     strlcpy(cfgDateHex, d["cDate"], sizeof(cfgDateHex));
+    if (d["cTemp"].is<const char*>())     strlcpy(cfgTempHex, d["cTemp"], sizeof(cfgTempHex));
+    if (d["cAcc"].is<const char*>())      strlcpy(cfgAccHex,  d["cAcc"],  sizeof(cfgAccHex));
+    if (d["notifTxt"].is<bool>())         cfgNotifShowText  = d["notifTxt"].as<bool>();
+    if (d["notifBar"].is<int>())          cfgNotifBar       = (uint8_t)constrain(d["notifBar"].as<int>(), 0, 2);
+    if (d["castNotif"].is<int>())         cfgCastNotif      = (uint8_t)constrain(d["castNotif"].as<int>(), 0, 2);
+    if (d["twitch"].is<const char*>())    cfgTwitchUsers    = d["twitch"].as<String>();
+    if (d["yt"].is<const char*>())        cfgYtChannels     = d["yt"].as<String>();
+    if (d["rss"].is<const char*>())       cfgRssUrl         = d["rss"].as<String>();
+    if (d["dndEn"].is<bool>())            cfgDndEn          = d["dndEn"].as<bool>();
+    if (d["dndSt"].is<int>())             cfgDndStart       = (uint8_t)constrain(d["dndSt"].as<int>(), 0, 23);
+    if (d["dndEnd"].is<int>())            cfgDndEnd         = (uint8_t)constrain(d["dndEnd"].as<int>(), 0, 23);
+    if (d["eveScene"].is<int>())          cfgEveningScene   = (int8_t)constrain(d["eveScene"].as<int>(), -1, 6);
+    if (d["eveHr"].is<int>())             cfgEveningHr      = (uint8_t)constrain(d["eveHr"].as<int>(), 0, 23);
+    if (d["mornEn"].is<bool>())           cfgMorningBriefEn = d["mornEn"].as<bool>();
+    if (d["mornHr"].is<int>())            cfgMorningHr      = (uint8_t)constrain(d["mornHr"].as<int>(), 0, 23);
+    if (d["giftMsg"].is<const char*>())   cfgGiftWelcome    = d["giftMsg"].as<String>();
+    saveConfig();
+    applyNightBrightness();
+  }
+  if (doc["events"].is<JsonArrayConst>()) {
+    numEvents = 0;
+    for (JsonObjectConst o : doc["events"].as<JsonArrayConst>()) {
+      if (numEvents >= MAX_EVENTS) break;
+      String dt = o["date"] | "";
+      if (dt.length() == 5) {
+        events[numEvents++] = { dt, String(o["type"] | "custom"), String(o["message"] | "") };
+      }
+    }
+    saveEvents();
+  }
+  return true;
 }
 
 void ctlSetLayout(int style, bool sec, bool part, bool spark, bool aqi,
@@ -221,14 +381,97 @@ bool ctlDelEvent(const String &date) {
   }
   return false;
 }
-bool ctlSetLoc(const String &la, const String &lo, bool fromAuto = false) {
+bool ctlSetLoc(const String &la, const String &lo, bool fromAuto = false, const String &city = "") {
   if (!la.length() || !lo.length()) return false;
   strlcpy(cfgLat, la.c_str(), sizeof(cfgLat));
   strlcpy(cfgLon, lo.c_str(), sizeof(cfgLon));
+  if (city.length()) cfgCityName = city;
   if (!fromAuto) cfgAutoLoc = false;
   saveConfig();
   weatherNow = true;
   return true;
+}
+
+void ctlSetSticky(const String &note, int streak, bool bump, bool clr) {
+  if (clr) {
+    stickyNote = "";
+    stickyStreak = 0;
+  } else {
+    stickyNote = note;
+    if (bump) stickyStreak++;
+    else if (streak >= 0) stickyStreak = (uint16_t)streak;
+  }
+  saveConfig();
+  if (!clr && (stickyNote.length() || stickyStreak > 0)) {
+    String hdr = stickyStreak > 0 ? ("STREAK " + String(stickyStreak) + "D") : String("NOTE");
+    startCard(hdr, stickyNote.length() ? stickyNote : String("Keep going!"), "heart", "#ffc247", 10);
+  }
+}
+
+void ctlSetSpace(bool rocket, bool flight) {
+  cfgRocketAlert = rocket;
+  cfgFlightAlert = flight;
+  saveConfig();
+}
+
+void tickPlaylist(uint32_t ms);
+
+void ctlStartPlaylist(bool on, const String &spec = "") {
+  if (spec.length()) {
+    cfgPlaylist = spec;
+    saveConfig();
+  }
+  playlistActive = on;
+  if (!on) {
+    ctlStop();
+    return;
+  }
+  playlistIdx = 0;
+  playlistNextAt = 0;
+  tickPlaylist(millis());
+  logLine("Playlist started: " + cfgPlaylist);
+}
+
+void tickPlaylist(uint32_t ms) {
+  if (!playlistActive || (playlistNextAt && (int32_t)(ms - playlistNextAt) < 0)) return;
+  if (mode == MODE_CAST || mode == MODE_PANELTEST || mode == MODE_SETUP) return;
+  String items[8];
+  int count = 0;
+  int pos = 0;
+  while (pos < (int)cfgPlaylist.length() && count < 8) {
+    int cm = cfgPlaylist.indexOf(',', pos);
+    String tok = (cm < 0) ? cfgPlaylist.substring(pos) : cfgPlaylist.substring(pos, cm);
+    tok.trim();
+    if (tok.length()) items[count++] = tok;
+    if (cm < 0) break;
+    pos = cm + 1;
+  }
+  if (!count) { playlistActive = false; return; }
+  String cur = items[playlistIdx % count];
+  playlistIdx = (playlistIdx + 1) % count;
+  int col = cur.indexOf(':');
+  String kind = (col > 0) ? cur.substring(0, col) : cur;
+  int sec = (col > 0) ? constrain(cur.substring(col + 1).toInt(), 5, 300) : 20;
+  playlistNextAt = ms + (uint32_t)sec * 1000UL;
+  if (kind.startsWith("amb")) {
+    startAmbient(kind.substring(3).toInt(), true);
+  } else if (kind == "gif") {
+    String g = pickRandomChar();
+    if (g.length() && openGif(g, false)) mode = MODE_GIF;
+    else { closeGif(); mode = MODE_CLOCK; }
+  } else if (kind == "wx") {
+    String sub = isnan(wTemp) ? String("Weather sync...") : (String((int)roundf(tempDisp(wTemp))) + tempUnit() + " AQ" + String(wAqi));
+    startCard("WEATHER", sub, "sun", "#ffd65a", sec);
+  } else if (kind == "sticky" && (stickyNote.length() || stickyStreak > 0)) {
+    String hdr = stickyStreak > 0 ? ("STREAK " + String(stickyStreak) + "D") : String("NOTE");
+    startCard(hdr, stickyNote.length() ? stickyNote : String("Daily Check-in"), "heart", "#ffc247", sec);
+  } else if (kind == "launch" && nextLaunchTxt.length()) {
+    startCard("NEXT LAUNCH", nextLaunchTxt, "bolt", "#ff8c32", sec);
+  } else {
+    closeGif();
+    mode = MODE_CLOCK;
+    applyNightBrightness();
+  }
 }
 
 bool ctlSetManualTime(const String &dateStr, const String &timeStr) {
@@ -415,6 +658,9 @@ String ctlStatusJson() {
   d["updBusy"]        = updBusy;
   d["updErr"]         = updErr;
   d["mode"]           = (int)mode;
+  d["tmrRem"]         = (timerEndMs > millis()) ? (int)((timerEndMs - millis() + 999UL) / 1000UL) : 0;
+  d["pomLoop"]        = pomLoop;
+  d["pomBrk"]         = pomIsBreak;
   d["bright"]         = userBrightness;
   d["orient"]         = cfgOrient;
   d["tempF"]          = cfgTempF;
@@ -425,6 +671,7 @@ String ctlStatusJson() {
   d["heap"]           = ESP.getFreeHeap() / 1024;
   d["lat"]            = cfgLat;
   d["lon"]            = cfgLon;
+  d["city"]           = cfgCityName;
   d["autoLoc"]        = cfgAutoLoc;
   d["tz"]             = tzOffsetSec;
   d["tzRule"]         = cfgTzRule;
@@ -437,6 +684,22 @@ String ctlStatusJson() {
   d["mqttUser"]       = mqttUser;
   d["panelTrial"]     = panelTrial;
   d["panelTrialLeft"] = panelTrialLeftSec();
+  d["dndEn"]          = cfgDndEn;
+  d["dndSt"]          = cfgDndStart;
+  d["dndEnd"]         = cfgDndEnd;
+  d["eveScene"]       = cfgEveningScene;
+  d["eveHr"]          = cfgEveningHr;
+  d["mornEn"]         = cfgMorningBriefEn;
+  d["mornHr"]         = cfgMorningHr;
+  d["giftMsg"]        = cfgGiftWelcome;
+  d["giftShown"]      = cfgGiftShown;
+  d["rocket"]         = cfgRocketAlert;
+  d["flight"]         = cfgFlightAlert;
+  d["launch"]         = nextLaunchTxt;
+  d["sticky"]         = stickyNote;
+  d["streak"]         = stickyStreak;
+  d["plOn"]           = playlistActive;
+  d["plSpec"]         = cfgPlaylist;
   String out; serializeJson(d, out);
   return out;
 }
@@ -497,7 +760,7 @@ void processTgQueue() {
           cfgTzRule[0] = '\0';
           applyTimezone();
         }
-        ctlSetLoc(la, lo, true);
+        ctlSetLoc(la, lo, true, r.colorArg);
         String msg = "Auto-loc: ";
         if (r.colorArg.length()) msg += r.colorArg + " ";
         msg += "(" + la + ", " + lo + ")";
@@ -526,6 +789,7 @@ void processTgQueue() {
     case TGC_NOTIF_CLEAR: notifClear(r.strArg); break;
     case TGC_CAST_NOTIF:  ctlSetNotifCfg(cfgNotifShowText, cfgNotifBar, r.intArg); break;
     case TGC_REBOOT:     delay(250); ESP.restart(); break;
+    case TGC_FACTORY_RESET: ctlFactoryReset(); break;
     default: break;
   }
 }
